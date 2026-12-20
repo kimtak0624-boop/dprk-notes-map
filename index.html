@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AccessDPRK 한국어 노트 (지도 버전)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<style>
+  :root { --fg:#1a1a1a; --muted:#666; --line:#e3e3e3; --accent:#1f4e8c; --bg:#fff; --soft:#f6f7f9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e8e8e8; --muted:#9a9a9a; --line:#333; --accent:#7fb0ee; --bg:#141414; --soft:#1d1d1d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.7 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  .wrap { max-width:1320px; margin:0 auto; padding:24px 20px 80px; }
+  header h1 { font-size:24px; margin:0 0 4px; }
+  .ver { font-size:12px; color:var(--muted); font-weight:400; margin-left:8px; border:1px solid var(--line); padding:1px 6px; border-radius:3px; vertical-align:middle; }
+  header p { margin:0; color:var(--muted); font-size:14px; }
+  .tabs { display:flex; gap:0; margin-top:18px; border-bottom:1px solid var(--line); }
+  .tabs button { background:none; border:0; border-bottom:2px solid transparent; padding:8px 14px; margin-bottom:-1px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer; }
+  .tabs button.on { color:var(--fg); font-weight:600; border-bottom-color:var(--fg); }
+  #mapview { display:none; margin:20px auto 0; max-width:min(1100px, 100%); }
+  @media (min-width: 1400px) { body.mode-map .wrap { max-width:1500px; } }
+  body.mode-map #mapview { display:block; }
+  body.mode-map .layout, body.mode-map .chat { display:none; }
+  .filters { margin-bottom:12px; }
+  .frow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px; }
+  .frow > span { font-size:12px; color:var(--muted); width:42px; flex:none; }
+  .frow button { border:1px solid var(--line); background:none; color:var(--fg); padding:3px 10px; font:inherit; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .frow button.on { border-color:var(--fg); font-weight:600; }
+  .frow .sw { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  #bigmap { height:min(74vh, 900px); min-height:340px; border:1px solid var(--line); background:var(--soft); }
+  #bigmap svg { display:block; width:100%; height:100%; }
+  #bigmap .bd { cursor:pointer; }
+  #bigmap .bd.on { stroke:var(--fg); stroke-width:3; }
+  #biginfo { margin-top:10px; font-size:14px; }
+  #biginfo .selbox b { font-size:15px; }
+  #biginfo a { color:var(--accent); }
+  .bmark { width:16px; height:16px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 3px rgba(0,0,0,.7); }
+  .bmark.est { border-style:dashed; }
+  .bmark.on { width:24px; height:24px; border:3px solid #fff; }
+  :root { --navw: 420px; }
+  .layout { display:grid; grid-template-columns: var(--navw) 16px 1fr; gap:0; margin-top:24px; }
+  nav { padding-right:10px; min-width:0; }
+  article { padding-left:20px; min-width:0; }
+  .dragbar { position:relative; cursor:col-resize; touch-action:none; }
+  .dragbar::after { content:""; position:absolute; left:7px; top:0; bottom:0; width:2px; border-radius:2px; background:var(--line); transition:background .12s, width .12s, left .12s; }
+  .dragbar:hover::after, .dragbar.on::after { width:4px; left:6px; background:var(--accent); }
+  body.dragging { user-select:none; cursor:col-resize; }
+  @media (max-width: 820px) { .layout { grid-template-columns:1fr; gap:20px; } .dragbar { display:none; } nav { padding-right:0; } article { padding-left:0; } }
+  nav, #log { scrollbar-width:thin; scrollbar-color:transparent transparent; transition:scrollbar-color .2s; }
+  nav:hover, #log:hover { scrollbar-color:var(--line) transparent; }
+  nav::-webkit-scrollbar, #log::-webkit-scrollbar { width:11px; }
+  nav::-webkit-scrollbar-thumb, #log::-webkit-scrollbar-thumb { background:transparent; border:3px solid transparent; background-clip:padding-box; border-radius:6px; }
+  nav:hover::-webkit-scrollbar-thumb, #log:hover::-webkit-scrollbar-thumb { background:var(--line); background-clip:padding-box; }
+  nav:hover::-webkit-scrollbar-thumb:hover, #log:hover::-webkit-scrollbar-thumb:hover { background:var(--muted); background-clip:padding-box; }
+  .search { display:flex; gap:6px; margin-bottom:10px; }
+  .search input { flex:1; min-width:0; padding:7px 9px; border:1px solid var(--line); background:var(--bg); color:var(--fg); font:inherit; font-size:14px; }
+  .search input:focus { outline:none; border-color:var(--accent); }
+  nav .search button { display:none; width:auto; border:1px solid var(--line); background:none; color:var(--muted); padding:0 10px; cursor:pointer; font:inherit; }
+  nav .search.on button { display:block; }
+  nav li.shits { font-size:12px; color:var(--muted); padding:7px 2px; }
+  mark { background:#ffe08a; color:#1a1a1a; padding:0 1px; border-radius:2px; }
+  nav ul { list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
+  nav li { border-bottom:1px solid var(--line); }
+  nav button { display:block; width:100%; text-align:left; background:none; border:0; padding:12px 4px; cursor:pointer; color:var(--fg); font:inherit; }
+  nav button:hover { background:var(--soft); }
+  nav button.on { color:var(--accent); font-weight:600; }
+  nav li.yr > button { font-weight:600; padding:10px 4px; }
+  nav li.yr .car { display:inline-block; width:1em; color:var(--muted); }
+  nav li.yr .cnt { font-weight:400; font-size:12px; color:var(--muted); margin-left:4px; }
+  nav li.yr ul { border-top:1px solid var(--line); padding-left:18px; }
+  nav li.yr ul li:last-child { border-bottom:0; }
+  nav li.yr ul button { padding:8px 4px; }
+  nav .d { display:block; font-size:12px; color:var(--muted); font-weight:400; }
+  nav .t { display:block; font-size:14px; line-height:1.4; }
+  article h2 { font-size:21px; margin:0; line-height:1.35; }
+  article .en { color:var(--muted); font-size:14px; margin:2px 0 0; }
+  article .meta { color:var(--muted); font-size:13px; margin:6px 0 18px; }
+  article h3 { font-size:16px; margin:22px 0 6px; padding-top:10px; border-top:1px solid var(--line); }
+  article ul { margin:6px 0; padding-left:20px; }
+  article li { margin:0 0 14px; }
+  article li:last-child { margin-bottom:0; }
+  article .key li, article ul ul li { margin:3px 0; }
+  .key { background:var(--soft); padding:12px 16px; margin-top:22px; }
+  .key b { display:block; margin-bottom:4px; }
+  .links { margin-top:18px; font-size:14px; }
+  .links.top { margin:0 0 18px; }
+  .links a { color:var(--accent); margin-right:16px; display:inline-block; }
+  #biginfo .selbox { padding:12px 14px; }
+  #biginfo .selbox > b { font-size:16px; }
+  .bmeta { font-size:13px; color:var(--muted); margin:4px 0 10px; display:flex; align-items:center; gap:6px; }
+  .golink { display:flex; align-items:baseline; gap:8px; width:100%; text-align:left; background:var(--bg); border:1px solid var(--accent); color:var(--accent); padding:9px 12px; font:inherit; font-size:14px; cursor:pointer; }
+  .golink:hover { background:var(--accent); color:var(--bg); }
+  .golink b { font-weight:600; }
+  .golink span { margin-left:auto; font-size:12px; opacity:.8; white-space:nowrap; }
+  .gomap { display:inline-block; margin-top:8px; font-size:13px; color:var(--accent); }
+  .pinrow { margin:14px 0 0; padding-top:10px; border-top:1px solid var(--line); font-size:13px; line-height:2.2; }
+  .pinrow b { margin-right:6px; }
+  nav button.pin, article button.pin { display:inline; width:auto; background:none; border:0; border-bottom:1px solid var(--accent); padding:0; color:var(--accent); font:inherit; font-size:13px; white-space:nowrap; cursor:pointer; }
+  @media (min-width: 821px) { nav { position:sticky; top:16px; align-self:start; max-height:calc(100vh - 32px); overflow-y:auto; overflow-x:hidden; } }
+  #map { margin-top:20px; max-width:100%; overflow:hidden; }
+  .chat { display:none; }
+  #lmap { height:400px; max-width:400px; border:1px solid var(--line); background:var(--soft); }
+  #fit { display:inline; width:auto; float:right; border:1px solid var(--line); padding:1px 8px; font-size:12px; }
+  .num { width:24px; height:24px; border-radius:50%; background:#fff; border:2px solid #1f4e8c; color:#1f4e8c; font:700 12px/20px sans-serif; text-align:center; box-shadow:0 0 3px rgba(0,0,0,.6); }
+  .num.est { border:2px dashed #b26a00; color:#b26a00; }
+  .num.on { background:#e5332a; border-color:#fff; color:#fff; }
+  .num.from { background:#2f7ae5; border:2px solid #fff; color:#fff; }
+  #clickinfo { min-height:1.4em; user-select:all; }
+  #map svg, #map img, #map iframe { max-width:100%; }
+  #map ol button, #map .selbox { overflow-wrap:anywhere; }
+  #map:empty { display:none; }
+  #map iframe.gmap { display:block; width:100%; height:300px; border:1px solid var(--line); margin-top:8px; }
+  @media (min-width: 821px) { body.standalone .layout { grid-template-columns: 380px 1fr; } body.standalone .wrap { max-width:1240px; } }
+  body.standalone #map svg { max-width:none; }
+  body.standalone .chat { display:none; }
+  #map .maphead { font-weight:600; font-size:14px; margin-bottom:6px; }
+  #map .maphead span { font-weight:400; font-size:12px; color:var(--muted); margin-left:4px; }
+  #map svg { display:block; width:100%; max-width:300px; background:var(--soft); border:1px solid var(--line); }
+  #map .dot { cursor:pointer; }
+  #map .dot circle { fill:var(--bg); stroke:var(--accent); stroke-width:1.5; }
+  #map .dot text { font-size:11px; fill:var(--accent); font-weight:600; pointer-events:none; }
+  #map .dot.on circle { fill:var(--accent); }
+  #map .dot.on text { fill:var(--bg); }
+  #map .nlab { font-size:10px; fill:var(--muted); }
+  .route { display:flex; gap:6px; align-items:stretch; margin-top:10px; }
+  .route .slots { flex:1; border:1px solid var(--line); }
+  .route .slot { display:flex; align-items:center; gap:8px; padding:7px 8px; font-size:13px; min-height:36px; }
+  .route .slot + .slot { border-top:1px solid var(--line); }
+  .route .mk { width:10px; height:10px; border-radius:50%; flex:none; border:2px solid #2f7ae5; }
+  .route .mk.b { border-color:#e5332a; }
+  .route .nm { flex:1; } .route .nm.ph { color:var(--muted); }
+  nav .route button { display:inline; width:auto; padding:0 6px; color:var(--muted); font-size:14px; }
+  nav .route button.swap { border:1px solid var(--line); padding:0 10px; font-size:16px; color:var(--fg); }
+  nav .route button:disabled { opacity:.35; cursor:default; }
+  #map .dot.from circle { fill:#2f7ae5; stroke:#2f7ae5; } #map .dot.from text { fill:#fff; }
+  #map .dot.on circle { fill:#e5332a; stroke:#e5332a; }
+  #map .link { stroke:#e0a800; stroke-width:2; stroke-dasharray:5 4; fill:none; }
+  #map .narrow, #map .bar { stroke:var(--muted); stroke-width:1.5; fill:none; }
+  #map ol { list-style:none; margin:8px 0 0; padding:0; }
+  #map ol button { padding:3px 4px; font-size:13px; }
+  #map ol button.on { color:var(--accent); font-weight:600; }
+  #map .selbox { margin-top:8px; padding:8px 10px; background:var(--soft); font-size:13px; line-height:1.6; }
+  #map .selbox a { color:var(--accent); }
+  .note { font-size:12px; color:var(--muted); margin-top:14px; }
+  .chat { margin-top:44px; border-top:2px solid var(--fg); padding-top:16px; }
+  .chat h2 { font-size:18px; margin:0 0 2px; }
+  .chat .sub { color:var(--muted); font-size:13px; margin:0 0 12px; }
+  #log { min-height:60px; max-height:460px; overflow-y:auto; border:1px solid var(--line); padding:12px 14px; }
+  .msg { margin:0 0 14px; white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; }
+  .msg .who { font-size:12px; color:var(--muted); display:block; }
+  .msg.u .body { color:var(--accent); }
+  form { display:flex; gap:8px; margin-top:10px; }
+  textarea { flex:1; resize:vertical; min-height:44px; max-height:140px; padding:10px; border:1px solid var(--line); background:var(--bg); color:var(--fg); font:inherit; }
+  button.send { padding:0 18px; border:1px solid var(--fg); background:var(--fg); color:var(--bg); font:inherit; cursor:pointer; }
+  button.send:disabled { opacity:.45; cursor:default; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .chips button { border:1px solid var(--line); background:none; color:var(--fg); padding:4px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  .chips button:hover { background:var(--soft); }
+  .off { display:none; color:var(--muted); font-size:14px; padding:12px 0; }
+  /* ===== 내 장소 메모 (v18) ===== */
+  #notesview { display:none; margin-top:20px; }
+  body.mode-notes #notesview { display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr); gap:18px; align-items:start; }
+  body.mode-notes .layout, body.mode-notes .chat { display:none; }
+  @media (min-width: 1400px) { body.mode-notes .wrap { max-width:1500px; } }
+  .nmapwrap { position:sticky; top:12px; }
+  #nmap { height:min(80vh, 900px); min-height:360px; border:1px solid var(--line); background:var(--soft); }
+  .npanel { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .nbox { border:1px solid var(--line); padding:12px 14px; background:var(--bg); }
+  .nbox h3 { margin:0 0 8px; font-size:15px; }
+  .nbox h3 span { font-weight:400; color:var(--muted); font-size:13px; margin-left:4px; }
+  .npanel input:not([type=checkbox]):not([type=file]), .npanel select, .npanel textarea {
+    width:100%; font:inherit; font-size:16px; padding:6px 8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); border-radius:0; }
+  .npanel textarea { resize:vertical; line-height:1.5; }
+  .npanel label { display:block; font-size:13px; color:var(--muted); margin-bottom:8px; }
+  .npanel label > input, .npanel label > select, .npanel label > textarea { margin-top:3px; }
+  .npanel label.chk { display:flex; gap:6px; align-items:center; color:var(--fg); margin:6px 0; }
+  .nrow { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+  #nsform { display:flex; gap:6px; }
+  .npanel button, .fbtn { border:1px solid var(--line); background:none; color:var(--fg); padding:6px 12px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; }
+  .npanel button:hover, .fbtn:hover { background:var(--soft); }
+  .npanel button.pri { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; }
+  .nbtns { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center; }
+  .nbtns a { color:var(--accent); font-size:14px; }
+  #nres ul { list-style:none; margin:8px 0 0; padding:0; max-height:280px; overflow:auto; border-top:1px solid var(--line); }
+  #nres li button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); padding:6px 4px; white-space:normal; }
+  #nres li small { display:block; color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #nres .note, .npanel .note { font-size:13px; color:var(--muted); margin:6px 0 0; }
+  #nres .note a { color:var(--accent); }
+  #nchips { margin:8px 0 0; }
+  #nchips button { padding:3px 10px; font-size:13px; display:inline-flex; align-items:center; gap:5px; }
+  #nchips button.on { border-color:var(--fg); font-weight:600; }
+  #nlist { list-style:none; margin:8px 0 0; padding:0; }
+  #nlist li { border-bottom:1px solid var(--line); }
+  #nlist li.on { background:var(--soft); }
+  #nlist .nihead { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; width:100%; text-align:left; border:0; padding:8px 4px; white-space:normal; background:none; }
+  .nsw { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
+  .nisub { flex-basis:100%; font-size:12px; color:var(--muted); padding-left:18px; }
+  .nibody { padding:0 10px 10px 22px; font-size:14px; }
+  .nibody p { margin:6px 0; }
+  .nlbl { display:block; font-size:12px; color:var(--muted); }
+  .ntags { color:var(--accent); font-size:13px; }
+  .nimeta { font-size:12px; color:var(--muted); }
+  .npanel button.arm { border-color:#e5332a; color:#e5332a; }
+  .nerr { color:#e5332a; font-size:13px; margin:4px 0; }
+  .nerr:empty { display:none; }
+  .nmk { width:14px; height:14px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 3px rgba(0,0,0,.7); }
+  .nmk.approx { border-style:dashed; }
+  .nmk.on { width:22px; height:22px; border-width:3px; }
+  .nmk.tmp { width:22px; height:22px; border:3px solid #fff; box-shadow:0 0 0 4px rgba(255,59,48,.45), 0 0 4px rgba(0,0,0,.7); }
+  .npop { font-size:13px; }
+  .npop button { margin-top:6px; border:1px solid #1f4e8c; background:#1f4e8c; color:#fff; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  details.nio summary { cursor:pointer; font-size:13px; color:var(--muted); margin-top:8px; }
+  details.nio textarea { margin-top:6px; font-size:12px !important; font-family:ui-monospace, Menlo, monospace !important; }
+  @media (max-width: 820px) {
+    body.mode-notes #notesview { grid-template-columns:minmax(0,1fr); }
+    .nmapwrap { position:static; order:-1; }
+    #nmap { height:55vh; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AccessDPRK 한국어 노트<span class="ver">v19 · 12-20</span></h1>
+    <p>위성사진으로 북한을 분석하는 블로그 AccessDPRK(Jacob Bogle)의 글을 한국어로 정리한 개인용 노트입니다. 원문 번역이 아니라 내용 요약입니다.</p>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button data-mode="list" class="on">글로 보기</button>
+    <button data-mode="map">지도로 보기</button>
+    <button data-mode="notes">내 장소 메모</button>
+  </div>
+
+  <section id="mapview">
+    <div class="filters" id="filters"></div>
+    <div id="bigmap"></div>
+    <div id="biginfo"></div>
+  </section>
+
+  <section id="notesview">
+    <div class="npanel">
+      <div class="nbox">
+        <h3>장소 찾기</h3>
+        <form id="nsform"><input id="nsq" type="search" placeholder="지명 또는 좌표 (예: 남포, 39.03, 125.75)" autocomplete="off"><button type="submit">찾기</button></form>
+        <label class="chk"><input type="checkbox" id="nkp" checked> 북한 안에서만 찾기</label>
+        <div id="nres"><p class="note">보고서에 나온 지명을 검색하거나, 구글 지도 좌표·링크를 그대로 붙여넣으세요. 지도를 직접 클릭해서 추가할 수도 있어요.</p></div>
+      </div>
+      <div class="nbox" id="nform" hidden></div>
+      <div class="nbox">
+        <h3>저장한 장소<span id="ncount"></span></h3>
+        <input id="nfq" type="search" placeholder="이름·출처·메모·태그로 거르기" autocomplete="off">
+        <div class="frow" id="nchips"></div>
+        <ul id="nlist"></ul>
+      </div>
+      <div class="nbox">
+        <h3>저장·백업</h3>
+        <div id="ncloud"></div>
+        <p class="note" id="nstat"></p>
+        <div class="nbtns"><button type="button" id="nexp">파일로 내보내기</button><label class="fbtn">파일 불러오기<input type="file" id="nimp" accept=".json,application/json" hidden></label></div>
+        <details class="nio" id="niod"><summary>텍스트로 복사·붙여넣기</summary><textarea id="nio" rows="5" spellcheck="false"></textarea><div class="nbtns"><button type="button" id="nio-copy">복사</button><button type="button" id="nio-load">붙여넣은 내용 불러오기</button></div></details>
+        <p class="note" id="nbmsg"></p>
+      </div>
+    </div>
+    <div class="nmapwrap"><div id="nmap"></div></div>
+  </section>
+
+  <div class="layout">
+    <nav><div class="search" id="searchbox"><input id="sq" type="search" placeholder="제목·내용·시설 이름 검색" autocomplete="off"><button type="button" id="sqx" title="검색 지우기">✕</button></div><ul id="list"></ul><div id="map"></div></nav>
+    <div class="dragbar" id="dragbar" title="끌어서 너비 조절 · 더블클릭하면 원래대로"></div>
+    <article id="view"></article>
+  </div>
+
+  <section class="chat" id="chat">
+    <h2>글에 대해 물어보기</h2>
+    <p class="sub">위에 정리된 글 내용을 바탕으로 답합니다. 정리본에 없는 내용은 없다고 답하고 원문 확인을 권합니다.</p>
+    <div class="chips" id="chips"></div>
+    <div id="log" aria-live="polite"></div>
+    <div class="off" id="off">이 화면에서는 채팅 기능을 쓸 수 없습니다. (Claude 페이지 안에서 열었을 때만 동작합니다)</div>
+    <form id="form">
+      <textarea id="q" placeholder="예: 룡성-평성 구역은 영변과 어떻게 다른가요?" rows="2"></textarea>
+      <button class="send" id="send" type="submit">보내기</button>
+    </form>
+  </section>
+</div>
+
+<script>
+const BASE = "https://mynorthkorea.blogspot.com";
+const TR = "https://mynorthkorea-blogspot-com.translate.goog";
+const POSTS = [
+{
+  id:"secret-city", cat:"mil", date:"2026-10-25", en:"Pyongyang's Unknown Secret City", ko:"평양의 알려지지 않은 비밀 도시",
+  path:"/2026/10/pyongyangs-unknown-secret-city.html",
+  sections:[
+   ["배경",[
+     "북한은 도시·군·도 사이에 검문소를 두고 이동에 정부 허가를 요구합니다.",
+     "영변 폐쇄도시(약 28.4㎢)나 풍계리 핵실험장처럼 잘 알려진 제한 지역 외에도, 일반에 알려지지 않은 제한구역이 더 많다는 것이 글의 출발점입니다."]],
+   ["룡성-평성 제한구역",[
+     "평양 룡성구와 평성 남부에 걸쳐 합장강 계곡 대부분을 차지하며 면적은 약 32.4㎢로, 영변 폐쇄도시보다 크고 평양 중앙 정부 구역의 약 23배입니다.",
+     "필자가 식별한 시설: 군 기지·군사학교 10곳 이상, 대규모 공장 단지, 조선인민군 해군사령부, 승마장, 엘리트용 빌라 17채와 국빈 숙소 2곳, 가축 시설 2곳, 허가받은 주민 주택 단지(최대 1만 명 추정).",
+     "전체를 울타리로 두른 것이 아니라 산지와 도로망을 통제하는 검문소 8개, 내부 검문소 5곳, 시설별 출입 통제소로 경계가 정해집니다."]],
+   ["시설별 내용",[
+     "해군사령부: 약 174ha 규모로 2013년과 2017년에 개보수되었습니다. 사령부 내부 도로망이 구역의 주요 남북 축 도로를 통제하고, 이 도로는 북쪽의 대형 국빈 숙소 2곳과 승마장으로 이어집니다.",
+     "림원저수지 빌라·숙소: 저수지 주변 언덕에 빌라 17채가 두 군집으로 나뉘어 있고, 서쪽에는 숙소 또는 연회시설로 보이는 건물 2곳이 있습니다. 빌라는 도로로 다른 시설과 이어지지 않고 자체 경비를 갖춘 반면, 숙소 2곳은 구역 도로망과 직접 연결됩니다. 최고인민회의 대의원들이 쓴다는 주장은 필자가 확인하지 못했지만, 당·군 등 기관별 빌라 단지가 평양 곳곳에 있다는 점에서 가능성은 배제하지 않습니다. 구역 북서쪽의 합장 별장(김성애 소유였던 곳)은 2024년 철거되었습니다.",
+     "승마장: 2020년에 건설되었고 주 마장과 마구간 외에 숲이 우거진 언덕을 도는 약 5.3km 승마 코스가 있습니다. 2023년부터 군단급 부대에 승마 시설이 늘고 일부 도시에 민간 승마장도 생겼으며 러시아산 말을 들여온 사례도 있지만, 군이 기병 능력을 늘리려는 이유는 분명하지 않다고 봅니다.",
+     "화성-11라형 TEL 공장: 동쪽 끝에 일제강점기 감옥 건물이 있었고, 한국전쟁 뒤 공장으로 바뀌면서 북쪽에 공장 건물이 추가되었습니다. 1987~88년에는 약 1.4km 서쪽에 더 큰 공장이 세워졌습니다. 두 공장은 산으로 갈라져 있지만 도로 터널과 공통 담장으로 이어져 있어 신공장이 구공장의 확장으로 보이며, 두 조립동의 바닥 면적은 합쳐서 약 25,700㎡입니다. NK News와 미들베리 국제연구소 분석에 따르면 3축 TEL을 생산하는 시설로, 2024년 1월 10일 위성사진에서 섀시 45대가 확인되었고 2024년 이후 관영매체 보도도 이를 뒷받침합니다. 노동력은 상당 부분 구역 안의 하차동 마을에서 오는 것으로 보이는데, 이 마을은 평성으로 이어지는 구불구불한 비포장도로 하나로만 외부와 연결됩니다.",
+     "군사학교 추정 시설: 공장에서 북쪽으로 약 2km 떨어져 있고, 민간 대학으로 보기 어려운 특징이 있습니다. 랜드샛 영상으로는 1984년부터 건물과 활동이 있었고, 지금 건물은 2004~2006년에 소규모 사격장과 함께 지어졌습니다. 2018~2019년에 본관과 주거 시설을 개보수한 뒤 2020년에 사격장이 크게 확장되어 대형 사격장, 장애물 코스, 병영으로 보이는 건물이 추가되었습니다. 운영 주체는 공개되지 않았고, 육군 장교·해군·특수작전부대용일 가능성과 함께 김씨 일가 관저와 가깝다는 점에서 국가보위 계통이 쓸 가능성도 거론됩니다.",
+     "훈련기지: 구역 중앙부에 있으며 구역 내 군 기지 10곳 중 하나입니다. 전체 면적은 최소 43ha이고 수십 동의 건물이 있습니다. 훈련장에는 표적용 가짜 전차 9대, 기동·도하 훈련용 대형 수조 2곳, 시가지전(MOUT) 훈련용 건물 외벽 2개, 소화기 사격장이 있습니다.",
+     "대규모 축산 시설: 구역 안에서 가장 큰 시설로 부지는 100ha가 넘지만 실제 축사와 생산 구역은 그보다 작습니다. 가금류와 돼지를 기르는 것으로 보이나, 생산물이 구역 내부용인지 군용인지 엘리트층용인지 수출용인지는 알려지지 않았습니다. 필자는 북한의 식량 문제가 여러 분야에 걸쳐 있음을 보여주는 사례로 봅니다."]],
+   ["필자의 결론",[
+     "이런 숨겨진 구역은 일반 지도에 나타나지 않으며, 북한이 영토와 인구를 분리·통제하는 방식을 보여줍니다.",
+     "다만 필자는 이런 구역이 국가 전체의 흐름을 크게 좌우하지는 않는다고 봅니다.",
+     "관련 정보가 부족해 북한 경제·자원 배분·토지 이용을 다룬 외부 보고서의 정확도에 한계가 있습니다.",
+     "주민에게 국토는 하나로 이어진 영토라기보다 수많은 섬으로 이루어진 군도에 가깝다고 비유합니다.",
+     "이 구역은 북한 육군의 토지 이용 범위를 파악하는 AccessDPRK 프로젝트 과정에서 발견되었고, 비슷한 구역이 여럿 더 있을 것이라고 밝힙니다."]]
+  ],
+  extra:["화성-11라형(Hwasong-11D)은 북한이 2022년에 처음 시험한 근거리 전술탄도미사일로 알려져 있습니다. 2024년 8월 북한 매체가 신형 전술탄도미사일 발사대 250대를 전방 부대에 넘기는 행사를 보도했는데, 이 발사대가 같은 계열로 알려져 있습니다.","TEL은 미사일을 싣고 이동해 세워서 쏘는 이동식 발사차량입니다.","영변은 북한의 핵시설 단지가 있는 곳이고, 풍계리는 여섯 차례 핵실험이 이뤄진 곳입니다."],
+  key:["평양 북쪽 룡성-평성 일대에 영변보다 큰 약 32.4㎢의 제한구역이 있다.","해군사령부, 군 기지, 엘리트 빌라, 승마장, 축산 시설, 화성-11라형(Hwasong-11D) TEL 공장이 포함된다.","경계는 울타리가 아니라 검문소와 도로 통제로 정해진다.","이런 구역이 더 있을 가능성이 크고, 외부 분석에는 한계가 있다."]
+},
+{
+  id:"nungwol", cat:"nuke", date:"2026-08-21", en:"Nungwol-li Missile Facility", ko:"능월리 미사일 시설",
+  path:"/2026/08/nungwol-li-missile-facility.html",
+  sections:[
+   ["시설과 위치",[
+     "강원도 동해안, 능월리 마을에서 서쪽으로 약 1.5km. 북위 약 38.82°, 동경 약 127.95° 부근.",
+     "‘능월리’는 공식 명칭이 아니라, 공개되지 않은 시설에 가까운 마을이나 지형 이름을 붙이는 관행에 따른 이름입니다. 실제로는 더 가까운 다른 마을이 있다고 필자는 덧붙입니다.",
+     "계곡 동쪽 입구, 용동천 근처에 있습니다. 계곡은 2km 넘게 이어지지만 시설은 입구 쪽에 몰려 있고 면적은 약 20.3ha입니다."]],
+   ["구성",[
+     "본관 행정 건물과 소형 건물 3동·안뜰, 정문 경비초소.",
+     "길이 약 50m의 발사대, 흙둔덕(berm) 엄폐부와 옆의 벙커.",
+     "발사대 서쪽 약 180m에 지하 입구일 수 있는 지점이 있으나 확실하지 않습니다.",
+     "담장은 정면 일부에만 있고 시설 전체를 두르는 울타리는 확인되지 않습니다."]],
+   ["위성사진으로 확인된 변화",[
+     "1980년대 건설로 추정: 저해상도 랜드샛 영상에서 1985년에는 없던 굴착 흔적(밝게 보이는 부분)이 1987년에 나타납니다.",
+     "구글어스 고해상도 영상은 2004년 1월 12일부터 2025년 11월 8일까지 16장이 있습니다. 그 사이 가장 큰 변화는 2017년에 길이 약 24m의 지원 건물이 세워진 것입니다.",
+     "2013년 3월 10일 영상으로도 지하 입구 여부는 판단하기 어렵고, 작은 포장 측선일 가능성도 배제할 수 없다고 봅니다.",
+     "2020년 2월 10일 영상에서 엄폐부 안에 소형 차량이 보이나 TEL이나 이동식 포병은 확인되지 않음.",
+     "현재 발사대 일부가 흙에 덮이고 진입도로 관리는 소홀하지만 본관과 안뜰은 유지되고 있음."]],
+   ["필자의 분석",[
+     "1980년대 건설과 작은 규모를 근거로 스커드 계열(화성-5형 등)이나 소련제 루나 계열 로켓의 시험장일 가능성이 크다고 봅니다.",
+     "발사대는 동해를 향해 방위 약 52~53도로 맞춰져 있어 일본 홋카이도와 러시아 사할린 사이 라페루즈 해협 쪽으로 날아가며 인구 밀집 지역을 피할 수 있는 방향입니다.",
+     "공개 자료에서는 이곳에서 미사일 시험이 이뤄졌다는 증거가 없습니다. NTI 데이터베이스 기준으로 인근 지역의 시험은 깃대령 기지와 통천 주변에서 있었습니다.",
+     "작전 기지보다는 시험장일 가능성이 높다고 보지만, 본관이 잘 유지되고 있어 단거리 미사일 시험이나 해안 방어용 대함미사일 배치 가능성도 열어 둡니다."]],
+   ["결론",[
+     "현재 북한 미사일·포병 프로그램에서 활발한 역할은 하지 않는 것으로 보이나, 시설이 남아 있다는 점은 군이 가치를 두고 있다는 신호일 수 있어 계속 관찰해야 한다고 봅니다.",
+     "필자는 휴면 상태가 된 시설, 시험이 드문드문 이뤄지는 시설, 철거된 시설 같은 다른 사례도 함께 들며 장기 관찰의 중요성을 강조합니다.",
+     "지하 시설 여부와 실제 용도는 확인되지 않은 추정입니다."]]
+  ],
+  extra:["화성-5형은 소련제 스커드-B를 바탕으로 북한이 만든 사거리 약 300km급 단거리 탄도미사일입니다.","루나(Luna)는 소련제 무유도 전술 로켓으로, 서방에서는 FROG라고 부릅니다.","깃대령은 강원도 안변 인근의 미사일 기지로, 과거 스커드·노동 계열 발사가 여러 차례 이뤄진 곳으로 알려져 있습니다."],
+  key:["동해안 능월리 부근의 1980년대 건설 소규모 발사 시설이다.","발사대·벙커·행정건물이 있으나 최근 큰 변화는 2017년 지원 건물 하나뿐이다.","필자는 스커드·루나급 로켓 시험장 가능성이 크다고 본다.","현재는 휴면에 가까워 보이지만 지속 감시가 필요하다."]
+},
+{
+  id:"burial", cat:"soc", date:"2026-07-23", en:"Traditional Burial Grounds Emptied in Wake of DPRK Policies", ko:"북한 정책으로 비워지는 전통 매장지",
+  path:"/2026/07/traditional-burial-grounds-emptied-in.html",
+  sections:[
+   ["배경",[
+     "북한 산비탈에는 몇 기에서 수천 기에 이르는 봉분 군집이 많습니다.",
+     "1994년 대기근 때 사망자가 급증하고 화장 비용이 부담스러워 산지 매장이 크게 늘었습니다.",
+     "벌채와 농지 확대로 표토가 유실되어 홍수 피해와 수확 감소로 이어졌습니다.",
+     "2024년 정부는 재조림을 명분으로 이장을 지시했고, 이장이 불가능한 묘는 지방 당국이 불도저로 밀어버리고 있습니다."]],
+   ["위성사진으로 확인된 변화 (평양과 5개 도의 9곳)",[
+     "평양 사동구: 온전한 묘와 개장된 묘가 섞여 있고, 평양에서는 제거가 제한적.",
+     "증산: 2019년 11월~2025년 6월 사이 넓은 구역의 묘가 완전히 사라짐. 가장 큰 규모.",
+     "송림: 2025년 기준 여러 봉분이 개장된 상태.",
+     "봉산(사리원 동쪽): 2022~2026년 사이 수십 기가 평탄화되었으나 다수는 아직 온전함. 주변 소규모 묘지도 일부 제거되었지만 완전히 밀린 곳은 없음.",
+     "재령: 부분 제거. 언덕 동쪽 사면은 전부 정리됨.",
+     "삼포동: 한 묘지에서 2022~2025년 최소 160기 제거, 주변 수백 기 추가 제거.",
+     "문천: 묘 제거 뒤 땅이 깊게 파임(채석장 확장 가능성). 약 1.3ha 불법 산간 농지는 2021~22년 나무가 심어짐.",
+     "금야: 가장 광범위. 확인 구역 약 250기 파괴, 반경 500m 내 다른 구역 약 500기 제거. 함주: 약 200기 제거."]],
+   ["불확실한 점",[
+     "이장 기한과, 가족에게 대상 지역이 어떻게 통보되는지는 알려지지 않았습니다.",
+     "중앙의 체계적 기록이 없어 연락이 닿지 않는 가족의 묘는 영구히 유실될 가능성이 큽니다.",
+     "겨울철 동결 때문에 이장은 특정 시기에만 가능하고 주로 수작업입니다.",
+     "2023년에도 대규모 제거가 있어 전국 정책 이전에 지방 시범 사업이 있었을 수 있습니다."]],
+   ["필자의 결론",[
+     "공식 명분은 산림 재조성이지만 낮은 언덕을 농지로 바꾸려는 목적도 크다고 봅니다. 작은 농지 확대의 대가로 다세대 추모 공간을 없애는 것이 정당한지 묻습니다.",
+     "묘는 가족 계보와 기억이 모이는 곳으로, 청명(4월 5일) 성묘는 북한에서도 널리 지켜지는 드문 전통입니다.",
+     "가족보다 국가에 대한 충성을 우선시하는 체제에서, 국가 외부의 정체성 범위를 좁히려는 조치로 해석합니다.",
+     "산림 보전 등 정당한 행정 필요가 있더라도 가족이 대응할 시간 없이 묘를 없애는 방식은 지나치게 가혹하다고 결론짓습니다."]]
+  ],
+  extra:["1990년대 중반의 대기근은 북한에서 ‘고난의 행군’이라고 부릅니다.","소토지(뙈기밭)는 주민들이 산비탈을 개간해 몰래 일구는 개인 경작지로, 산림 황폐화의 주요 원인으로 꼽혀 당국이 단속과 조림 대상으로 삼아 왔습니다."],
+  key:["2024년 재조림 명분의 이장 지시 이후 전국 산지 묘지가 평탄화되고 있다.","금야 약 750기, 삼포동 수백 기 등 지역별 대규모 제거가 위성사진으로 확인된다.","이장 기한과 통보 방식은 불명이며 많은 묘가 영구 유실될 가능성이 있다.","필자는 가족·기억 공간을 지우는 가혹한 조치로 평가한다."]
+},
+{
+  id:"bunker", cat:"mil", date:"2026-05-20", en:"New Bunker Complex Built Near Kumgang", ko:"금강산 인근에 건설된 신규 벙커 단지",
+  path:"/2026/05/new-bunker-complex-built-near-kumgang.html",
+  sections:[
+   ["시설과 위치",[
+     "강원도 금강산 북서쪽 약 14km, DMZ에서 45km 이내의 상세동리 일대. 규모 약 329ha.",
+     "11개의 덮개형 벙커, 본부·행정구역, 아파트 10동으로 구성. 공식적으로 밝혀지지 않은 시설."]],
+   ["위성사진으로 확인된 변화",[
+     "원래는 연병장 둘레에 막사 10개가 있던 소규모 기지로, 2005년 5월 이후 큰 변화가 없었음.",
+     "2024년 5월 첫 변화 징후, 2025년 4~7월 벙커 공사 본격화.",
+     "2025년 11월 영상: 막사 철거, 기존 행정동 3개 유지, 남쪽에 신축 구조물 5개.",
+     "주거: 행정구역 북쪽 출입구 근처에 있던 2층 연립주택 20채(40세대)가 철거되고 출입구가 약 260m 북쪽으로 옮겨졌습니다. 그 자리에 3층 아파트 10동(156세대)이 들어섰는데, 세대 수가 크게 늘어난 것은 철거된 막사를 대신하기 위한 것으로 보입니다.",
+     "인근 계곡에 아파트 7동 기초 공사가 준비됐지만 2026년 4월 기준 추가 공사는 없음."]],
+   ["벙커의 특징",[
+     "약 30×7m 콘크리트 상자를 흙으로 덮은 형태, 차량 진입 구조물이 붙어 있음.",
+     "진입 구조물 상층에 창·개구부가 있는 층이 있으나 용도는 불명. 위장·기만(CCD) 목적 가능성.",
+     "방호 둔덕이 없고, 벙커 간 거리는 최소 70m 이상이며, 출입구가 서로 마주 보지 않게 배치되어 있습니다.",
+     "2026년 5월 기준 공사는 아직 끝나지 않았지만, 벙커를 더 지으려는 부지 정비는 보이지 않습니다."]],
+   ["필자의 분석과 결론",[
+     "가장 단순한 해석은 장비·물자 저장고이며, 폭발물 취급 등 군수산업 용도도 배제하지 않습니다.",
+     "TEL·자주포 보호용일 가능성은 낮다고 봅니다. 위치가 고정되어 잘 보이고 흙이 얕아 토마호크나 현무-3 같은 무기를 막기 어렵다는 점을 우크라이나·이란 전쟁 사례와 함께 듭니다.",
+     "정확한 용도는 추정일 뿐입니다."]]
+  ],
+  key:["금강산 북서쪽 상세동리 부근 약 329ha 부지에 덮개형 벙커 11개가 새로 지어지고 있다.","2024년 5월 시작, 2025년 4~7월 본격 공사. 막사 철거 후 아파트 10동(156세대) 신축.","필자는 저장 시설 가능성이 가장 높다고 보며 군수산업 용도도 열어 둔다.","TEL 보호용일 가능성은 낮다고 평가한다."]
+},
+{
+  id:"kwangtanchon", cat:"econ", date:"2026-04-22", en:"Kwangtanchon Land Reclamation Project", ko:"광탄천 간척 프로젝트",
+  path:"/2026/04/kwangtanchon-land-reclamation-project.html",
+  sections:[
+   ["지역과 규모",[
+     "황해남도 태탄 읍 서쪽, 대동만 광탄천 하구의 약 3,266ha(32.66㎢) 신규 간척 사업. 지금까지 보도되지 않았던 프로젝트.",
+     "2025년부터 본격화되었고, 기존 소규모 간척지와 이어져 하구 대부분이 사라지며 동서 약 14km의 인공 토지가 생길 전망."]],
+   ["공사 규모와 구조",[
+     "신규 6개 간척지는 총 길이 약 34km, 높이 약 5m의 방조제로 둘러싸임.",
+     "수십 년 전 만든 소형 간척지 10곳 주변에도 새 방조제를 쌓는 중. 기존 구역 포함 총 간척 면적은 약 42㎢로 예상.",
+     "방조제는 인근 야산을 깎아 얻은 암석으로 쌓고 있습니다.",
+     "구역마다 조수 차단문을 두어 사업 기간 동안 바닷물이 드나들게 하는데, 간척이 끝날 때까지 갯벌 생태계와 거기서 나오는 먹거리를 유지하려는 구조입니다.",
+     "필자는 신규 6개 현장과 이전 현장을 색으로 구분한 지도, 2025~2026년에 쌓은 방조제를 표시한 지도를 함께 싣고, 2017년 관영 통신 사진 속 홍건도 간척 방조제 공사 장면도 참고로 듭니다."]],
+   ["역사적 맥락과 현황",[
+     "한반도의 간척은 분단 이전부터 있었고 북한 정권 수립 뒤에도 여러 사업이 이어졌습니다.",
+     "1981년 노동당 제6기 중앙위원회 회의가 주로 서해안에 3,000㎢의 간척지를 만든다는 구상을 내놓았고, 김정은도 이 목표를 자신의 과업으로 내세운 것으로 알려져 있습니다.",
+     "필자의 이전 분석 기준 2023년 북한 전역 간척 완료·진행 면적은 약 1,049㎢였고, 2026년에는 1,100㎢ 이상으로 늘었음."]],
+   ["공사 방식에 대한 추정",[
+     "물을 천천히 빼고 퇴적물이 쌓이게 한 뒤 지역 노동력으로 수년에 걸쳐 땅을 고르는 방식으로 추정.",
+     "토사를 대량으로 부어 지대를 높이는 방식이 아니어서 땅은 해수면과 같거나 낮고, 홍수 방지를 위해 방조제에 계속 의존해야 함."]],
+   ["필자의 결론",[
+     "새 논을 얻는 대신 조수 간대와 하천 기반 식량 자원을 포기하는 심각한 생태 훼손이라고 봅니다.",
+     "독일 한스 자이델 재단의 베른하르트 젤리거는 자원과 노동력을 다르게 배분하는 편이 식량 증산에 더 쉽고 낫다고 지적했습니다.",
+     "김일성 시대 대규모 간척의 유산이 여전히 강하게 작용하며, 3,000㎢ 목표를 이루려면 서해 조간대 대부분을 파괴해야 한다고 결론짓습니다."]]
+  ],
+  extra:["북한의 대표적인 간척 사례로는 평안북도의 대계도 간척지가 있습니다. 약 8,800ha 규모로 2010년에 완공된 것으로 알려져 있습니다.","서해 갯벌은 동아시아-대양주 철새 이동 경로의 중간 기착지라서, 간척에 따른 갯벌 감소는 철새 보전 문제로도 다뤄집니다."],
+  key:["대동만 광탄천 하구에 약 32.7㎢ 규모 신규 간척이 2025년부터 진행 중이다.","약 34km, 높이 약 5m 방조제로 6개 간척지를 둘러싼다.","북한 전체 간척 면적은 2023년 약 1,049㎢에서 2026년 1,100㎢ 이상으로 늘었다.","필자는 서해 갯벌·습지 파괴와 식량 증산 효과에 대한 의문을 제기한다."]
+},
+{
+  id:"kimchaek", cat:"econ", date:"2026-03-25", en:"Kim Chaek Iron & Steel Complex: An Aging Hulk", ko:"김책제철연합기업소: 늙어가는 거대 구조물",
+  path:"/2026/03/kim-chaek-iron-steel-complex-aging-hulk.html",
+  sections:[
+   ["시설과 배경",[
+     "함경북도 청진시의 김책제철연합기업소(과거 청진제철소). 일제강점기인 1938~1942년에 건설되고 한국전쟁 이후 복구.",
+     "1960년대 중반 연간 생산능력이 선철·압연강재 등 합쳐 520만 톤으로 북한 최대 제철소. 부지 766ha, 가장 긴 공장 건물 약 0.88km, 고가 컨베이어 약 2km.",
+     "소련 블록 붕괴, 1990년대 기근, 만성적 연료·전력 부족으로 수십 년간 점진적으로 쇠퇴."]],
+   ["위성사진으로 확인된 변화",[
+     "북부 구역(제철·제강): 2017~2024년 유지보수 곤란으로 상당 부분 철거되어 2024년경 건물 약 절반이 철거되었거나 황폐.",
+     "2020년 새 산소 분리 설비, 기존 용광로 자리에 산소 고로가 2023년 12월 20일 완공. 면적은 기존의 약 3분의 2 이하로 축소.",
+     "남부 구역(압연·마무리): 서쪽 압연공장이 가장 활발하고 동쪽 마무리 공장은 활동이 거의 없음.",
+     "2012년 2월부터 2025년 8월까지의 구글어스 영상 67장을 검토한 결과, 철도 차량은 압연공장 쪽 선로에서만 확인되었습니다.",
+     "마무리 공장으로 가던 측선 6개 중 5개가 끊겼고 일부는 완전히 철거되었습니다. 단지 전체의 주요 측선 11개 중에서도 여러 개가 분리되었습니다.",
+     "마무리 공장 주변에서 차량이 보인 것은 2016년 10월의 두 차례뿐이고, 덤프트럭 등 소수였습니다.",
+     "마무리 공장 지붕의 부식 면적은 2006년, 2015년, 2025년 영상에서 점점 넓어졌습니다.",
+     "2020년 3월 13일 영상에서 마무리 공장 지붕은 대부분 눈에 덮여 있었지만 압연공장 지붕은 내부 열로 눈이 많이 녹아 있었습니다. 2020~2025년 Planet Labs의 겨울 영상에서도 같은 차이가 반복됩니다.",
+     "2010년대에는 벌크선이 정기적으로 입항했고, 2014~2015년 38 North 열화상에서는 마무리 공장에서도 열 신호가 확인됨."]],
+   ["필자의 분석",[
+     "생산은 이어졌지만 1990년 이전 수준을 회복한 적은 없었을 가능성이 높습니다. 노후 설비는 부품 조달이 어려워 유지가 곤란합니다.",
+     "철도 해체·차량 부재·겨울 눈 잔존을 종합하면 적어도 2020년경 마무리 공장은 사실상 멈췄거나 크게 줄었다고 판단합니다.",
+     "국가 매체의 김책제철소 보도는 한두 문장에 그칠 만큼 소략해졌고 김정은은 집권 이후 직접 방문한 적이 없습니다.",
+     "군수·경공업·지방발전(20×10 정책)에 무게를 두는 현 정책에서 우선순위가 낮아 보입니다."]],
+   ["결론",[
+     "수십 년에 걸친 쇠퇴 국면이며, 전후 복구기 건물은 전면 보수가 필요하거나 철거 위기에 있습니다.",
+     "북부에서 진행된 ‘축소 철거 후 소규모 재건’ 방식이 남부에도 적용될 가능성을 전망합니다."]]
+  ],
+  extra:["북한은 수입 코크스 대신 자국산 무연탄을 쓰는 이른바 ‘주체철’ 공법을 내세워 왔고, 산소를 불어넣는 방식의 용광로는 이 흐름과 관련해 보도되어 왔습니다.","‘지방발전 20×10 정책’은 2024년에 나온 것으로, 해마다 20개 시·군에 지방공업공장을 지어 10년 동안 이어간다는 계획입니다."],
+  key:["일제강점기에 지어진 북한 최대 제철소로, 소련 붕괴·기근·에너지난 이후 쇠퇴해 왔다.","북부는 2017~2024년 절반가량 철거, 2023년 12월 산소 고로가 완공됐다.","남부 마무리 공장은 철도 단절·차량 부재로 사실상 멈춘 것으로 보인다.","현 정책에서 우선순위가 낮아 축소·재건 방식이 이어질 가능성이 있다."]
+}
+,{
+  id:"smuggling", cat:"border", date:"2026-02-10", en:"Sino-DPRK Smuggling Sites Suggest Kim's Approval", ko:"북중 밀수 지점, 김정은의 승인을 시사하다",
+  path:"/2026/02/sino-dprk-smuggling-sites-suggest-kims.html",
+  sections:[
+   ["지역과 시설",[
+     "량강도와 중국 사이 압록강 국경 약 400km 가운데, 혜산 서쪽 김형직군 쪽에서 혜산 동쪽까지 약 177km 구간을 다룹니다.",
+     "대상은 강바닥에 돌과 잡석을 쌓아 만든 임시 도하로, 바지선 선착장, 국경 철책의 기존 순찰용 출입문, 국경 근처 임시 보관소입니다. 내륙 경유지로 혜산 남쪽 18km의 삼수가 나옵니다."]],
+   ["위성사진으로 확인된 내용",[
+     "2023년 8월 혜산의 모래톱에 첫 임시 도하 지점이 나타났고, 대부분은 2025년에 만들어졌습니다.",
+     "필자가 확인한 불법 도하 지점은 43곳으로, 차량용 37곳과 바지선용 6곳입니다.",
+     "최소 20곳이 기존 철책 출입문을 그대로 이용하고 있어 간부나 지방 당국이 관여했을 가능성을 보여줍니다.",
+     "2025년 7월 30일 삼수에서는 승용차 164대가 다섯 곳에 나뉘어 주차되어 있었고, 길이 약 12m의 트럭 49대가 강을 건너는 모습도 잡혔습니다.",
+     "배경 수치로, 탈북민 입국자는 2019년 1,047명에서 2021년 63명으로 줄었습니다. 필자는 국경 방벽뿐 아니라 내부 보안 강화와 중국 등 제3국의 방역 조치가 함께 작용했다고 봅니다."]],
+   ["필자의 분석과 결론",[
+     "도하 지점이 여러 곳에 많이 생기고 전용 보관 시설까지 있어, 지역 차원의 부패를 넘어 북·중 당국의 묵인 아래 이뤄지는 국가 주도 밀수일 가능성이 크다고 봅니다.",
+     "동기로는 4년 가까운 무역 제한으로 쌓인 수요, 2025년 개인 차량 소유 허용에 따른 차량 수요와 국가 수입 기회를 듭니다.",
+     "탈북 경로가 될 수 있고 중국의 압력, 국제사회의 대응, 정보 유출 우려로 단속이 강화될 수 있다는 위험도 짚습니다.",
+     "대규모 육로 제재 회피를 보여주는 시각적 증거이지만, 정책이 자주 바뀌는 점과 탈북 우려를 고려하면 일시적 현상일 가능성이 높다고 결론짓습니다. 다만 연간 수천 톤의 물품과 천 대 이상의 차량이 들어올 수 있는 규모라고 추정합니다."]]
+  ],
+  key:["압록강 량강도 구간에서 불법 도하 지점 43곳이 확인됐고 대부분 2025년에 생겼다.","최소 20곳이 기존 철책 출입문을 써서 당국의 관여 가능성을 보여준다.","삼수에서 승용차 164대와 트럭 49대가 포착됐다.","필자는 국가가 묵인·주도하는 밀수로 보되 일시적일 수 있다고 본다."]
+},{
+  id:"markets", cat:"econ", date:"2026-01-08", en:"Market Growth Post-COVID 2020-2025", ko:"코로나 이후 시장 성장 2020~2025",
+  path:"/2026/01/market-growth-post-covid-2020-2025.html",
+  sections:[
+   ["분석 대상",[
+     "북한의 상설 시장 가운데 138개 시·군에 있는 222개 시장을 살폈습니다. 알려진 상설 시장 477곳의 약 48%입니다.",
+     "위성사진에서 확인되는 지붕 있는 매대 공간의 면적을 기준으로 삼았고, 상설 매대가 없는 노천 공간은 제외했습니다."]],
+   ["위성사진으로 확인된 변화",[
+     "신규 매대 공간은 2019년 전국 약 23,260㎡에서 2020년 약 7,450㎡로 68% 줄었고 2021년에는 약 630㎡에 그쳤습니다.",
+     "2020~2025년 222개 시장의 순증가는 약 9,905㎡, 연평균 약 1,981㎡입니다. 2011년 이후 가장 낮은 연평균이고 2019년에 비하면 91% 감소입니다.",
+     "증가는 소수에 몰렸습니다. 사리원 시장 2곳과 평양 하당 시장 2곳이 약 5,140㎡를 더해 전체 순증가의 절반을 넘었고, 사리원 4번 시장은 2020년 중반에 통째로 새로 지어졌습니다.",
+     "26개 시장은 늘고 15개는 줄었으며 181개는 5년간 눈에 띄는 변화가 없었습니다. 4개 시장은 매대가 철거되거나 시장 기능이 사라졌습니다.",
+     "2021~2023년에는 시장에 사람이 모인 모습이 거의 보이지 않다가 2024년 2월 여러 지역에서 큰 인파가 다시 확인됩니다."]],
+   ["필자의 분석과 결론",[
+     "중국·러시아와의 교역이 나아졌는데도 시장 성장은 코로나 이전보다 제한적이지만, 완전히 멈추지는 않았다고 봅니다.",
+     "성장이 몇몇 시장에 몰린 것은 전국적으로 상품 공급이 고르지 않을 가능성을 시사하나, 위성사진만으로는 확인할 수 없다고 밝힙니다.",
+     "위축의 배경으로 이동 제한, 중국산 원자재·연료 공급 차질, 국가의 시장 통제 정책을 듭니다.",
+     "시장은 명맥을 유지했지만 최근 5년간 뚜렷이 위축됐고, 많은 지역에서 회복 조짐도 보인다고 결론짓습니다. 농촌은 공급망 재편으로 회복이 더뎌 영향이 수년 갈 수 있다고 봅니다."]]
+  ],
+  key:["222개 시장의 지붕 있는 매대 면적을 위성사진으로 측정했다.","신규 매대 공간은 2019년 약 23,260㎡에서 2021년 약 630㎡로 급감했다.","2020~2025년 순증가의 절반 이상이 사리원·평양 하당의 4개 시장에 몰렸다.","시장은 살아남았지만 위축됐고 회복은 지역별로 고르지 않다."]
+},{
+  id:"kangdong-power", cat:"econ", date:"2025-11-20", en:"Gone But Not Forgotten: The Kangdong Power Plant", ko:"사라졌지만 잊히지 않은 강동 발전소",
+  path:"/2025/11/gone-but-not-forgotten-kangdong-power.html",
+  sections:[
+   ["시설",[
+     "평양 인근 강동군 삼등에 2011년 초 착공된 석탄화력발전소입니다. 추정 설비용량은 300MW, 부지는 약 25.4ha입니다.",
+     "완공됐다면 1994년 동평양화력발전소 이후 북한에서 처음 지어지는 대규모 계통 연계 화력발전소가 될 예정이었습니다."]],
+   ["위성사진으로 본 경과",[
+     "2011년 3월 31일 준비 공사가 시작되어 변전소 기초가 다져지고 있었습니다.",
+     "2011년 10월 29일에는 보일러, 냉각탑, 근로자 숙소의 기초 공사가 진행 중이었습니다. 탄광에서 석탄을 실어 올 철도 연결선도 공사했지만 선로는 끝내 깔리지 않았습니다.",
+     "2013년 10월 1일에는 근로자 아파트 4개 동 외관이 완성되고 6개 동 기초가 조성 중이었으며, 냉각탑이 올라가기 시작하고 주굴뚝이 완성됐습니다. 변전소는 대부분 완공됐고 그 밖의 핵심 구조물 17개 이상이 공사 중이었습니다.",
+     "2013년 말부터 공사가 멈춰 2015년 10월 5일 영상에서도 진전이 거의 없었고, 2020년까지 자재가 조금 움직인 정도였습니다.",
+     "2020년 11월 9일 공사 재개가 확인됐고 2021년 12월 2일에는 보일러 건물이 더 진척됐습니다.",
+     "2024년 4~6월에 부지가 철거됐고(6월 3일 Sentinel-2 영상으로 확인), 2025년 10월 5일 고해상도 영상에서는 농지로 덮여 있습니다. 아파트 4개 동과 변전소만 남았습니다."]],
+   ["필자의 분석과 결론",[
+     "소련 붕괴 뒤 북한은 복잡한 산업 설비를 수입하기 어려워졌고 대형 터빈을 자체 생산할 역량도 부족했습니다. 중국 지원을 받은 북창화력발전소 확장(2015~2017년)과 비교하면 신규 건설은 더 어려웠을 것으로 봅니다.",
+     "중단 이유는 분명하지 않습니다. 코로나19, 기술적 난이도, 동평양화력발전소 확장과 수력발전에 의존하는 쪽으로의 방향 전환이 가능성으로 거론됩니다.",
+     "남은 변전소는 북창에서 평양으로 가는 송전선의 변전 기능을 맡았을 수 있다고 봅니다.",
+     "이 사업은 공개 보도가 거의 없었고 철거를 언급한 것도 한 트위터 계정뿐이어서, 잊힌 사업을 기록으로 남기려는 취지라고 밝힙니다."]]
+  ],
+  key:["강동군 삼등에 2011년 착공된 300MW급 석탄화력발전소 건설 사업이다.","2013년 말 중단, 2020년 재개를 거쳐 2024년 4~6월 철거됐다.","부지는 농지가 됐고 아파트 4개 동과 변전소만 남았다.","필자는 설비 조달·기술 한계와 전력 정책 전환을 배경으로 본다."]
+},{
+  id:"covid-isolation", cat:"border", date:"2025-10-21", en:"COVID Isolation Buildings Begin to Come Down", ko:"코로나 격리 시설이 철거되기 시작하다",
+  path:"/2025/10/covid-isolation-buildings-begin-to-come.html",
+  sections:[
+   ["시설",[
+     "북한이 코로나19 대응으로 전국에 세운 격리 시설을 다룹니다. 필자가 위성사진으로 추적해 지금까지 126곳을 확인했습니다.",
+     "이 글의 초점은 그중 폐쇄됐거나 철거된 것으로 보이는 곳입니다. 장풍, 청진, 청남, 김형권군, 김형직군, 곡산, 어랑, 삼수의 시설이 언급됩니다. 신막과 운산에는 규모가 큰 단지도 있습니다."]],
+   ["위성사진으로 확인된 변화",[
+     "시설은 대부분 2020년 겨울~2021년 봄에 짓기 시작했고 2023년까지 증설이 이어졌습니다.",
+     "2025년 구글어스 영상에서 최소 8곳이 폐쇄된 것으로 보입니다. 7곳은 원래 용도로 돌아간 것으로 보이고, 삼수 시설은 완전히 철거됐습니다.",
+     "장풍 시설은 2022년 사진에 있던 이중 울타리와 벽이 2024년 사진에서 사라졌습니다.",
+     "삼수 시설은 2024년 말쯤 건물이 철거되고 2025년에는 바깥 울타리까지 없어졌습니다.",
+     "건물은 대부분 면적 100~200㎡ 정도로 작습니다. 일부 지역의 시설은 2025년 영상에서도 그대로 남아 있습니다."]],
+   ["필자의 분석과 결론",[
+     "처음부터 영구 구조물이 아니라 급한 보건 위기에 대응한 임시 시설이었다고 봅니다.",
+     "출입문, 감시탑, 이중 울타리 같은 보안 요소와 작은 규모로 볼 때 치료보다 의심 환자 격리가 주된 역할이었을 가능성이 높다고 판단합니다. 다만 내부 사정에 대한 직접 정보는 매우 적습니다.",
+     "폐쇄는 방역 초점의 변화, 위협 인식 저하, 지역 병원 역량 개선과 관련될 수 있다고 봅니다.",
+     "폐쇄가 확인된 곳은 일부이고 다른 시설은 남아 있어, 전국적 철거 추세라고 단정하기는 이르다고 결론짓습니다."]]
+  ],
+  key:["코로나 격리 시설 126곳 중 최소 8곳이 2025년 영상에서 폐쇄된 것으로 보인다.","7곳은 원래 용도로 돌아갔고 삼수 시설은 완전히 철거됐다.","시설은 작고 보안 요소가 많아 치료보다 격리용이었을 가능성이 높다.","전국적 철거 추세로 보기는 아직 이르다."]
+},{
+  id:"border-fence", cat:"border", date:"2025-09-19", en:"Temporary Border Fence Demolished", ko:"임시 국경 울타리 철거",
+  path:"/2025/09/temporary-border-fence-demolished.html",
+  sections:[
+   ["시설과 지역",[
+     "중국·러시아와 맞닿은 북부 국경을 따라 2020년 이후 세워진 2차 울타리를 다룹니다. 주로 갈대와 나무로 만든 임시 울타리이고 감시초소와 순찰로가 딸려 있습니다.",
+     "사례 지역은 룡암포와 신도 일대 섬, 만포 서쪽 10km 구간, 중강 일대 20km 구간, 무산 남쪽 29km 구간이며, 룡암포 남쪽으로 이어지는 60km 이상의 해안 갈대 울타리도 함께 다룹니다."]],
+   ["위성사진으로 확인된 변화",[
+     "2차 울타리는 최소 950km에 달했습니다.",
+     "중강은 2022년 9월에 있던 울타리가 2024년 4월에는 없어지고 순찰로만 남았습니다.",
+     "만포 인근 마을은 2022년 10월에 있던 울타리가 2024년 10월에 없어졌고, 무산 인근 마을은 2022년 10월에 있던 울타리가 2025년 6월에 완전히 사라졌습니다.",
+     "룡암포는 2025년 2월에 울타리가 사라졌습니다. 섬에는 25km 이상의 2차 울타리가 둘러져 있었는데 2025년 2월 감시초소와 함께 전부 철거됐고, 해안 울타리 60km 이상도 철거된 것으로 보입니다.",
+     "감시초소는 2021~2022년 무렵 약 15,000개가 설치된 것으로 추정되고 그중 약 5,000개가 2차 울타리에 속했습니다. 2024년까지 수천 개가 철거됐습니다.",
+     "2024~2025년 영상은 국경 일부 구간에만 있다는 한계가 있습니다."]],
+   ["필자의 분석과 결론",[
+     "2차 울타리 철거는 주 울타리와 새 감시초소, 주둔지 같은 상설 기반 시설 공사가 끝났다는 신호로 해석합니다.",
+     "국경 경비 병력은 상설 시설로 재배치되고, 울타리 건설에 동원됐던 병력은 원 부대로 돌아가 군의 전투준비태세가 나아질 수 있다고 봅니다.",
+     "12년간의 관찰을 바탕으로, 앞으로 몇 년 동안 국경 울타리 체계에서 일어날 마지막 대규모 변화일 가능성이 크다고 봅니다."]]
+  ],
+  key:["2020년 이후 세운 최소 950km의 임시 2차 울타리가 철거되고 있다.","중강·만포·무산·룡암포 등에서 2024~2025년 철거가 확인된다.","감시초소 수천 개도 함께 철거됐다.","필자는 상설 국경 시설 공사가 끝났다는 신호로 본다."]
+},{
+  id:"bunker-busting", cat:"nuke", date:"2025-08-25", en:"Bunker Busting North Korea's Nuclear Program", ko:"북한 핵 프로그램에 대한 벙커버스터 공격",
+  path:"/2025/08/bunker-busting-north-koreas-nuclear.html",
+  sections:[
+   ["다루는 시설",[
+     "대형 관통폭탄(GBU-57)으로 북한 핵시설을 타격할 수 있는지를 시설별로 따져 보는 글입니다.",
+     "영변 핵과학연구센터: 원자로 2기, 우라늄 농축 건물 2동, 방사화학실험실이 있고 핵심 설비 대부분이 지상에 있습니다.",
+     "강선 우라늄 농축공장: 평양 인근에 있고 알려진 지하 시설은 없습니다.",
+     "금창리와 하갑: 산 아래에 만든 지하 시설로, 비밀 농축 예비 시설로 거론돼 왔습니다.",
+     "용덕동 단지: 고폭 렌즈 개발, 탄두 조립, 핵탄두 저장을 맡는 것으로 여겨집니다.",
+     "그 밖에 미사일 기지 15~20곳, 잠수함 기지 13곳, 공군기지 20곳이 언급됩니다."]],
+   ["위성사진으로 확인된 내용",[
+     "영변에 2024~2025년 지어진 새 우라늄 농축 건물은 지하 공간 없이 지상에 드러나 있어 일반 공습과 미사일에 취약하다고 봅니다.",
+     "금창리는 가동을 시사하는 큰 변화가 없습니다. 지상 건물과 부지는 관리되지만 차량 통행이 드물고, 원심분리기 가동에 필요한 대규모 전력 공급·수처리·주거 시설의 흔적이 없습니다. 1999~2000년 미국 대표단이 방문했을 때 약 10km의 터널이 있었지만 비어 있었다고 합니다.",
+     "하갑은 약 30년간 공사가 이어졌고 지하 입구 3곳 이상이 약 800m 길이에 걸쳐 있습니다. 수직 환기구는 확인되지 않았습니다.",
+     "용덕동은 일부 구역에서 암반 두께가 65m에 못 미치는 지하 시설이 확인됩니다."]],
+   ["필자의 분석과 결론",[
+     "핵물질 생산 시설은 대부분 지상에 있어 순항미사일 같은 일반 타격 무기로도 생산을 막을 수 있다고 평가합니다.",
+     "반면 이미 만든 핵무기를 모두 없애려면 확인되지 않은 저장·발사 거점까지 쳐야 하는데, 현재 관통폭탄 재고와 정보 수준으로는 부족하다고 봅니다.",
+     "보복 핵 공격과 서울에 대한 공격 위험을 고려하면 전면적 선제 타격은 위험이 지나치게 크다고 판단합니다.",
+     "개인 견해로, 대응할 기회는 1990년대나 2000년대 초에 있었다고 덧붙입니다."]]
+  ],
+  key:["북한 핵시설을 관통폭탄으로 타격할 수 있는지 시설별로 검토한 글이다.","영변·강선의 생산 시설은 대부분 지상에 있어 일반 무기로도 타격 가능하다고 본다.","금창리는 가동 흔적이 없고, 하갑·용덕동은 지하 시설이다.","기존 핵무기 제거는 정보와 수단이 부족하고 보복 위험이 너무 크다고 결론짓는다."]
+},{
+  id:"landfills", cat:"soc", date:"2025-07-03", en:"Pyongyang's Missing Landfills", ko:"평양의 사라진 매립지",
+  path:"/2025/07/pyongyangs-missing-landfills.html",
+  sections:[
+   ["대상",[
+     "평양의 생활폐기물이 어디로 가는지를 위성사진으로 추적한 글입니다.",
+     "대상은 강변의 장기 매립장, 도시를 고리처럼 둘러싼 투기장 최소 31곳, 사동구역의 건설폐기물 투기장, 삼석구역의 폐채석장 호수 두 곳, 동평양화력발전소의 석탄재 저류지입니다."]],
+   ["위성사진으로 확인된 내용",[
+     "2000~2025년 영상에서 투기장이 최소 31곳 확인됐고 그중 10곳이 지금도 쓰이는 것으로 보입니다. 1곳은 재활용 관련 시설일 수 있습니다.",
+     "투기장 대부분은 김일성광장에서 약 12km 이내의 고리 구역에 있습니다. 강동, 강남, 순안 같은 위성 지역에서는 큰 매립장이 발견되지 않았습니다.",
+     "채석장 호수 두 곳은 2009년 3월 22일에는 물이 차 있었고, 2015년 10월 26일에는 위쪽 호수가 절반 넘게 메워졌으며, 2023년 3월 16일에는 둘 다 메워지고 위쪽 부지에 새 건물이 들어섰습니다.",
+     "석탄재 저류지는 총 47ha 중 남쪽 29.8ha가 폐쇄돼 농경지로 바뀌었습니다. 남은 물길 약 1.2km 가운데 290m 구간이 2024년 기준 생활폐기물로 메워지고 있습니다."]],
+   ["필자의 분석과 결론",[
+     "인구 300만 명에 한국 1인당 배출량의 절반을 가정하면 하루 약 180만kg, 연간 약 65만 7천 톤의 쓰레기가 나옵니다. 여기에 비하면 7.6ha 매립장은 지나치게 작다고 봅니다.",
+     "금속, 고무, 일부 플라스틱은 재활용하고 음식물과 분뇨는 비료로 쓰지만, 남는 폐기물을 처리할 대규모 소각 시설은 확인되지 않았습니다.",
+     "폐기물은 한곳에 모이지 않고 흩어져 처리된다고 결론짓습니다. 일부는 땅을 메우는 데 쓰이고 일부는 연못과 채석장을 채우며, 외곽에서는 주민이 태우는 식으로 처리됐을 가능성이 높다고 봅니다.",
+     "석탄재 저류지를 농지로 바꾸면 중금속이 토양과 지하수로 스며들고 먹이사슬을 따라 축적될 위험이 있다고 경고합니다."]]
+  ],
+  key:["평양 주변에서 투기장 최소 31곳이 확인됐고 10곳이 사용 중으로 보인다.","추정 발생량(연 약 65만 7천 톤)에 비해 공식 매립장은 너무 작다.","폐채석장과 석탄재 저류지가 쓰레기로 메워지고 있다.","분산 처리와 농지 전환에 따른 오염 위험을 지적한다."]
+},{
+  id:"blue-house", cat:"mil", date:"2025-04-27", en:"One Blue House, Two Blue House, Three...", ko:"청와대 모형 하나, 둘, 셋…",
+  path:"/2025/04/one-blue-house-two-blue-house-three.html",
+  sections:[
+   ["세 개의 모형",[
+     "북한이 특수부대 훈련용으로 만든 청와대 모형 세 곳을 다룹니다.",
+     "1968년 모형: 124부대가 1967~68년 청와대 습격을 준비하며 쓴 실물 크기 외부 모형입니다. 위치는 특정되지 않았고 연산 일대 산악 지형으로 추정합니다.",
+     "2016년 모형: 2016년 4월 평양 외곽에 세워진 2분의 1 축척 모형으로, 지금은 군 훈련장 안에 거의 파괴된 채 남아 있습니다.",
+     "상원 모형: 상원 인근 군 훈련단지 안에 2022년 세워진 3분의 1 축척 모형으로, 필자가 처음 공개적으로 식별했다고 밝힙니다."]],
+   ["위성사진과 근거",[
+     "2016년 모형은 그해 12월 특수작전부대가 낙하 뒤 건물을 습격하는 훈련에 쓰였고(관영매체 사진), 이런 훈련이 최소 두 차례 있었습니다.",
+     "상원 모형은 2022년에 지어졌고 같은 해 부지 전체를 두르는 울타리와 경비초소가 추가됐습니다. 기지는 178ha 규모로 2014~15년에 크게 개보수됐고 지하 출입구는 2014년 무렵부터 있었던 것으로 보입니다.",
+     "비교 기준으로 실제 청와대 본관은 길이 약 66m, 바닥면적 약 5,000㎡, 청기와 약 15만 장으로 알려져 있습니다."]],
+   ["필자의 분석과 결론",[
+     "상원 건물은 전통 기와지붕, 중앙 현관, 기와 색으로 볼 때 청와대 모형일 가능성이 높다고 평가합니다. 군 기지에 전통 양식 건물이 드물고 울타리로 완전히 둘러싼 점도 특이하다고 봅니다.",
+     "1960년대 이후 최소 세 개의 모형이 쓰였다는 점에서, 북한이 여전히 한국 지도부를 겨냥한 특수작전에 관심을 두고 있다고 결론짓습니다."]]
+  ],
+  key:["북한의 청와대 모형 세 곳(1968년, 2016년, 2022년 상원)을 다룬다.","2016년 모형은 습격 훈련 뒤 거의 파괴된 채 남아 있다.","상원 모형은 2022년 건설된 3분의 1 축척으로 필자가 처음 식별했다.","필자는 지도부 겨냥 특수작전에 대한 지속적 관심의 증거로 본다."]
+},{
+  id:"air-defense", cat:"mil", date:"2025-03-23", en:"Pyongyang: Air Defense by the Hectare", ko:"평양: 헥타르로 본 방공망",
+  path:"/2025/03/pyongyang-air-defense-by-hectare.html",
+  sections:[
+   ["대상",[
+     "평양의 방공 시설이 땅을 얼마나 차지하는지 측정한 글입니다. 지대공미사일(SAM) 포대 6곳과 독립 대공포 진지 243곳이 대상입니다.",
+     "SAM은 1970년대의 SA-3(S-125) 체계이고 4곳은 산지에, 나머지는 농경지나 마을 근처에 있습니다.",
+     "대공포 진지는 주로 평양 주변 저지대와 평야에 있고, 룡성 관저 일대가 가장 두텁게 방어됩니다."]],
+   ["측정 결과와 변화",[
+     "SAM 6곳의 총면적은 약 52.6ha이고, 그중 금대리 포대는 약 9.36ha입니다.",
+     "대공포 진지 243곳의 총면적은 약 716.2ha, 평균 약 2.94ha입니다. 가장 작은 곳은 약 500㎡, 가장 큰 곳은 약 12.2ha입니다.",
+     "2016년 대동강과수종합농장 부지의 대공포 진지 6곳이 철거됐고, 2016년 3월과 2019년 사진을 비교하면 그 자리가 과수원이 됐습니다.",
+     "과거 진지는 100곳 이상 확인됩니다. 일부는 완전히 철거돼 농지·주택·공장이 됐고 일부는 참호와 벙커가 남아 있습니다. 2016년 이후 새로 지어진 진지는 8곳입니다.",
+     "2022년 기준 북한 전역의 고정식 방공 설비는 1,500곳이 넘습니다."]],
+   ["필자의 분석과 결론",[
+     "SAM은 수가 적어 차지하는 땅이 작지만, 대공포 진지는 수가 많아 평양 주변 농경지를 잠식한다고 봅니다.",
+     "많은 진지에서 부대가 자급자족 지시에 따라 부지 일부를 경작하는데, 국가가 식량을 충분히 대지 못하는 상황을 보여준다고 해석합니다.",
+     "폐쇄된 군 부지는 중금속, 기름, 폐기물 오염 가능성이 있으나 정화 흔적은 확인되지 않았고, 철거 직후 경작된 사례가 많아 우려한다고 밝힙니다.",
+     "군사용 토지 이용을 다루는 연재의 첫 편이라고 밝힙니다."]]
+  ],
+  key:["평양의 SAM 포대 6곳은 약 52.6ha, 대공포 진지 243곳은 약 716.2ha를 차지한다.","2016년 대동강 과수농장의 진지 6곳이 철거돼 과수원이 됐다.","대공포 진지가 평양 주변 농지를 잠식하고 부대가 직접 경작한다.","폐쇄 부지의 오염 정화 흔적이 없다는 점을 우려한다."]
+},{
+  id:"mout", cat:"mil", date:"2025-02-26", en:"Military Operations in Urban Terrain: Redux", ko:"도시지역 군사작전 훈련장 다시 보기",
+  path:"/2025/02/military-operations-in-urban-terrain.html",
+  sections:[
+   ["대상",[
+     "북한의 시가지전(MOUT) 훈련장 14곳을 정리한 글로, 2016년 글 이후 새로 찾았거나 새로 지어진 시설을 갱신했습니다.",
+     "대형 시설 4곳(운산, 평양 인근 2곳, 평산), 실제 장소를 본뜬 모형 3곳(판문점, 계룡대, 청와대), 소형 시설 7곳으로 나눕니다.",
+     "평양 지하에 서울 시가지 모형이 있다는 주장은 확인되지 않았다고 밝힙니다."]],
+   ["시설별 변화",[
+     "운산: 훈련장 전체가 1㎢ 이상이고 시가지 구역은 25ha에 구조물 약 80개입니다. 낙하산 훈련탑은 2014년에, 세 번째 구역은 2014~16년경에 추가됐습니다.",
+     "평양 인근 시설 하나는 구조물이 2005년 12개에서 2011년 47개로 늘어난 뒤 대체로 유지됐습니다. 다른 하나는 1980년대 후반에 만든 약 22ha 규모로 모형 건물 약 30채가 있고 2019년 온실 11동이 들어섰습니다.",
+     "평산: 2011년 6ha 이상·길이 340m였던 것이 지금은 3.3ha·190m로 줄었습니다. 2012년경 일부 철거됐고 2015~17년 근처에 낙하산 훈련탑이 세워졌습니다.",
+     "판문점 모형은 2017년 말 완공됐고, 계룡대 모형은 2017~18년에 4분의 1 축척으로 지어졌습니다. 청와대 모형은 2016년 4월에 세워져 최소 두 차례 습격 훈련에 쓰인 뒤 거의 파괴된 채 남았습니다.",
+     "소형 시설: 해주 인근(2011년), 계남(2017~18년 조성, 2021년 울타리가 사라지고 3채는 실제 주택이 됨), 강원도 창도(2018~19년 단층 10채), 비파곶 남쪽(2018년, 표적용 벽일 가능성), 평양 북동부(2009~2011년 4채), 곡산 비행장 인근 2곳(2019·2020년, 27채 이상)."]],
+   ["필자의 분석과 결론",[
+     "다른 나라 훈련장은 몇 년마다 바뀌며 다양한 도시 환경을 반영하지만, 북한의 훈련 마을은 거의 바뀌지 않고 1970년대 교리에 머물러 있다고 봅니다.",
+     "러시아·우크라이나 전장의 경험은 평원의 소도시 전투에는 참고가 되지만 고층 건물과 지하철망이 있는 서울 같은 도시에는 한계가 있다고 평가합니다.",
+     "그래도 소부대 전술을 익히는 데는 쓸모가 있고, 한반도 도시전을 준비하는 데 중요한 역할을 할 수 있다고 결론짓습니다."]]
+  ],
+  key:["북한의 시가지전 훈련장 14곳을 정리했다.","대형 4곳, 실제 장소 모형 3곳(판문점·계룡대·청와대), 소형 7곳이다.","대부분 설계가 오래 바뀌지 않아 1970년대 교리에 머문다고 평가한다.","현대 대도시 전투 준비에는 한계가 있지만 소부대 훈련에는 유용하다."]
+},{
+  id:"kaesong", cat:"econ", date:"2025-01-18", en:"Landscaping in Kaesong", ko:"개성의 지형 조성 공사",
+  path:"/2025/01/landscaping-in-kaesong.html",
+  sections:[
+   ["대상",[
+     "개성 인근 사천강 강변의 구릉지를 깎고 메워 평평하게 만든 약 16.7ha 부지입니다. 필자는 농업용 시설 조성지로 봅니다."]],
+   ["위성사진으로 확인된 변화",[
+     "2021년 3월 영상에서는 구릉성 농지였습니다.",
+     "2023년 말 공사가 시작돼 2024년 4월에는 땅 고르기가 대부분 끝났습니다. 구릉 높이는 7~13m였고 깎기와 메우기를 함께 했습니다.",
+     "2024년 8월 영상에서는 건물 7동이 들어섰습니다. 부지의 약 85%는 경작지이고 나머지는 가공 시설입니다.",
+     "부지 둘레에 안정적인 옹벽이 보이지 않고 일부 구간은 이미 빗물에 깎였습니다."]],
+   ["필자의 분석과 결론",[
+     "저수지가 자연히 흙으로 메워지는 현상과 달리 의도적인 대규모 지형 조성이며, 최근 몇 년 사이 해안 간척을 빼면 가장 큰 규모라고 평가합니다.",
+     "구릉을 평평하게 만들면 실제 표면적은 줄지만 땅을 넓게 쓰고 관리하기 쉬워 이득이 클 것으로 봅니다.",
+     "옹벽이 없으면 가장자리가 계속 깎여 쓸 수 있는 면적이 줄고 흙이 주변 농지로 흘러들 수 있다고 지적합니다.",
+     "한 독자는 댓글에서 개성 일대 인삼 재배 확대와 관련될 수 있다고 추정했는데, 이는 필자의 주장이 아니라 독자의 추측입니다."]]
+  ],
+  key:["개성 인근 사천강변 구릉지 약 16.7ha를 평평하게 조성했다.","2023년 말 착공, 2024년 4월 정지 완료, 8월에 건물 7동이 들어섰다.","해안 간척을 빼면 최근 가장 큰 지형 조성 사업으로 평가된다.","옹벽이 없어 침식 위험이 있다."]
+}
+,{"id": "rus-deploy", "cat": "mil", "date": "2024-12-20", "en": "Where Did They Come From, Where Did They Go?", "ko": "북한군은 어디서 와서 어디로 갔나", "path": "/2024/12/where-did-they-come-from-where-did-they.html", "sections": [["대상", ["러시아에 파병된 북한군을 다룹니다. 북한 쪽은 통천에 주둔하는 11군단과 출항지인 함흥·청진·무수단, 러시아 쪽은 우수리스크의 제83근위공중돌격여단, 세르게예프카의 제127차량화소총사단, 하바롭스크의 제240전차훈련사단이고, 전장은 쿠르스크주 수자 일대입니다.", "블라고베셴스크와 울란우데 기지도 거론되지만 확인되지 않았습니다."]], ["확인된 내용", ["2024년 10월 12일 청진항 레이더 위성영상에서 러시아 수송선이 정박한 모습이 확인됩니다.", "수자 인근 젤레니 슈랴흐 마을은 거의 파괴됐고, 말라야 로크냐 교도소도 가을 전투로 일부 피해를 입었습니다.", "2024년 12월 17일 기준 우크라이나군이 수자 주변 약 459㎢를 점령 중이라고 ISW 자료를 인용합니다.", "북한 현역은 약 130만 명이고, 미국은 쿠르스크에 최대 1만 1천 명의 북한군이 있다고 밝혔습니다. 미국은 지난 3년간 러시아군 사상자를 약 60만 명으로 추산합니다.", "1970~80년대 앙골라 내전에 북한군 약 3천 명이 고문·제한적 전투 역할로 파병된 전례가 있습니다."]], ["필자의 분석과 결론", ["한 세대 만의 첫 해외 파병으로, 대다수 병사에게는 처음 겪는 국외 경험이라고 봅니다.", "러시아는 병력 부족과 출산율 문제로 인력 손실을 감당하기 어렵고 북한은 무기·식량·기술을 얻으려는 상호 필요에 따른 협력이라고 해석합니다.", "북한군은 정찰·침투·파괴공작·포병 지원처럼 기존 훈련과 맞는 임무를 맡겠지만 실전 능력은 러시아군에 미치지 못할 것으로 봅니다. 탈영 위험 때문에 독자 부대보다 러시아 부대에 섞어 배치했을 것으로 추정합니다.", "위험 요소로 북한 내 유가족 반발, 귀순 가능성, 북한산 무기의 높은 불량률, 러시아가 북한의 불법 행위에 책임을 질 가능성을 듭니다.", "우크라이나는 수자를 길게 지키기 어렵지만 러시아의 자원을 묶어 두는 효과를 거뒀다고 평가하며, 북한군의 다음 행선지는 아직 불확실하다고 결론짓습니다."]]], "key": ["북한군의 러시아 파병을 북한 쪽 출항지부터 러시아 주둔지, 쿠르스크 전장까지 짚었다.", "청진항에서 러시아 수송선이 위성영상으로 확인됐다.", "미국은 쿠르스크에 최대 1만 1천 명의 북한군이 있다고 밝혔다.", "필자는 러시아 부대에 섞여 배치됐을 것으로 보고 귀순·불량 무기 등의 위험을 지적한다."]},
+{"id": "yongdeok", "cat": "nuke", "date": "2024-10-27", "en": "Nuclear Infrastructure: Yongdeok High Explosives Test Site", "ko": "핵 인프라: 용덕동 고폭약 시험장", "path": "/2020/02/nuclear-infrastructure-yongdeok-high.html", "sections": [["시설", ["구성의 옛 성문에서 약 7.4km 떨어진 산악지대에 있는 고폭약 시험장입니다. 1980년대에 지어졌고 전체 면적은 약 6.3㎢입니다.", "행정 구역과 생산 구역으로 나뉘고, 생산 구역에는 주거지와 대형 변전소가 있습니다.", "1990년대에 재래식 폭약 시험이 여러 차례 이뤄진 것으로 알려져 있습니다."]], ["위성사진으로 확인된 내용", ["주거지는 2003년 단층 주택 12채와 3층 아파트 11동 등 약 148가구였고 2012년에는 178세대로 늘었습니다. 전체로는 수백 채의 건물이 있고 가족까지 약 1,100명이 살 수 있는 규모로 추정됩니다.", "폭약 취급 시설은 2003년에 방벽으로 둘러싼 건물 11개가 있었고, 2012년에는 긴 건물 2동이 철거되고 소형 저장시설 5동으로 바뀌었습니다.", "지하 시설은 2003~2012년 사이에 지어진 것으로 보이고 출입구 2개가 약 13m 간격으로 있습니다. 2020년 폭 35m 건물이 출입구를 덮었지만 출입구는 막히지 않았고 건물은 산비탈 안쪽으로 이어집니다.", "2023년에는 1.2ha 규모의 구획형 정원과 대형 온실 3동, 건물 2동이 들어섰고 공원에 수영장이 설치됐습니다.", "코로나19 격리 시설이 3곳 확인되고 그중 2곳은 2021년에 나란히 지어졌습니다."]], ["필자의 분석과 결론", ["폭약 시험은 핵무기 안쪽의 고폭 렌즈 설계를 검증하기 위한 것으로 봅니다. 비핵 모의 코어를 쓰는 유체역학 시험 가능성을 설명하고, 대형 변전소가 현대식 시험을 뒷받침할 수 있다고 봅니다.", "시험이 정확히 어느 건물에서 이뤄지는지는 확인되지 않았고 지하 시설에서 이뤄졌을 가능성도 있습니다.", "미국 정보 당국자들은 이곳이 핵탄두 저장·조립 중심지로 역할을 넓혔을 것으로 의심한다고 전합니다.", "격리 시설이 이례적으로 여럿 있다는 점은 정권이 이 시설을 중요하게 여긴다는 신호로 해석하고, 앞으로도 핵 프로그램에서 핵심 역할을 할 것으로 봅니다."]]], "key": ["구성 인근의 고폭약 시험장으로 1980년대에 지어졌고 면적은 약 6.3㎢다.", "2003~2012년 사이 지하 시설이 생겼고 2020년 입구를 덮는 건물이 들어섰다.", "핵무기의 고폭 렌즈 설계를 검증하는 곳으로 보며 탄두 조립·저장 의혹도 있다.", "코로나 격리 시설이 3곳이나 있어 정권이 중요하게 여기는 시설로 본다."]},
+{"id": "paraglider", "cat": "mil", "date": "2024-09-23", "en": "Paraglider Training Facilities Uncovered", "ko": "패러글라이더 훈련장을 찾아내다", "path": "/2024/09/paraglider-training-facilities-uncovered.html", "sections": [["대상", ["북한에는 점프타워로 공수 낙하 자격을 갖추는 공수훈련장이 9곳 가동 중이고, 그와 별도로 패러글라이더 전용 훈련장이 최소 2곳 있습니다.", "한 곳은 평양 순안구역의 언덕(A 지점), 다른 한 곳은 대동군 체퐁 저수지 남쪽(B 지점)으로 더 큰 군사 단지의 일부입니다."]], ["위성사진으로 확인된 내용", ["A 지점은 2015~2016년경 작은 벌목지로 시작해 2021년 초 폭 30~35m, 길이 약 200m의 활공면으로 넓어졌습니다. 2021년 4월 9일 사진에는 캐노피 6~7개가 보이고 그중 4개는 공중에 떠 있었습니다. 날개폭은 8~9m로 레저용보다 작은 편입니다.", "B 지점은 2010년 9월 11일 영상에 이륙지의 날개 1개와 아래 착륙지의 날개 2개, 구경꾼이 보입니다. 2012년 6월 20일에도 구름에 가린 날개 1개가 보이고 2021년 8월 21일에도 훈련 가능성이 있으나 화질이 나쁩니다.", "2010년 이후 수십 개 시점의 영상을 살핀 결과 A 지점에서 4회, B 지점에서 3회 활공 활동이 확인됐습니다."]], ["필자의 분석과 결론", ["활동이 드물고 눈에 잘 띄지 않아 식별이 어려웠다고 밝힙니다.", "특수작전부대 소속인지, 인근 비행장의 공중 시범용 훈련장인지는 불분명하고 민간 낙하산 클럽과의 관계도 확실하지 않다고 봅니다. 공개 보도도 거의 없어 공개출처 분야에서 잘 알려지지 않은 주제라고 결론짓습니다."]]], "key": ["패러글라이더 전용 훈련장 두 곳을 처음으로 식별한 글이다.", "평양 순안의 A 지점은 2021년 초 길이 약 200m 활공면으로 넓어졌다.", "2010년 이후 A 지점 4회, B 지점 3회의 활공 활동이 확인된다.", "소속 부대와 용도는 불분명하다."]},
+{"id": "tongrim", "cat": "soc", "date": "2024-08-21", "en": "Kyo-hwa-so No. 2 - Tongrim Reeducation Camp", "ko": "교화소 제2호: 통림 교화소", "path": "/2024/08/kyo-hwa-so-no-2-tongrim-reeducation-camp.html", "sections": [["시설", ["통림의 교화소 제2호입니다. 노동교화형 시설로 보이고 채석장이 딸려 있으며, 통림역에서 북동쪽으로 2.6km 떨어져 있습니다.", "1973년 정찰위성 영상에 이미 보여서 그 전에 세워진 것으로 추정됩니다."]], ["위성사진으로 확인된 변화", ["2005년 기준 행정구역, 수감자 숙소 구역, 채석장으로 나뉩니다. 수감자 구역은 약 1.56ha에 건물 9동이 있고 숙소는 약 950㎡이며, 수용 인원은 최대 약 2,500명으로 추정됩니다.", "2010년에는 숙소 옆에 약 3,800㎡ 담장 구역과 약 600㎡ 건물이 생겼고 2012년에는 온실 2동이 추가됐습니다.", "2014~2019년 사이 주요 건물과 온실이 철거됐고 2021년에는 확장된 담장이 없어졌습니다.", "2023~2024년에는 작업장이 전부 철거되고 철도 연결선도 사라졌습니다. 채석 활동은 크게 줄어든 것으로 보입니다.", "2022년 12월 숙소 주변에 높은 담장이 세워졌고 2023~2024년 울타리가 더해져 수감자가 다닐 수 있는 구역이 약 0.6ha로 줄었습니다. 2024년 3월 8일 영상에서는 100명 이상이 포착됐습니다."]], ["필자의 분석과 결론", ["작업장과 지원 시설이 철거된 점을 근거로 시설이 재편되거나 규모가 줄고 있을 수 있다고 봅니다.", "행정구역의 독립된 담장 건물은 심문·고문 장소일 가능성이 있다고 추정하되, 증언으로 확인돼야 한다고 밝힙니다.", "2017년 일부 보도는 고아원으로 바뀌었다고 했지만, 새로 설치된 보안 시설과 맞지 않아 소년 구금시설에 가까울 수 있다고 봅니다.", "위성사진만으로는 한계가 있어 증언이 필요하며, 북한 정부가 시설 폐쇄와 독립적인 국제 감시를 허용해야 한다고 촉구합니다."]]], "key": ["통림의 교화소 제2호를 위성사진으로 추적했다.", "2005년 수용 인원은 최대 약 2,500명으로 추정된다.", "2023~2024년 작업장과 철도가 철거되고 채석 활동이 줄었다.", "담장이 늘어 수감자 이동 구역은 약 0.6ha로 좁아졌다."]},
+{"id": "border-wall", "cat": "border", "date": "2024-07-24", "en": "The Development of North Korea's Northern Border Wall", "ko": "북부 국경 장벽은 어떻게 만들어졌나", "path": "/2024/07/the-development-of-north-koreas.html", "sections": [["대상", ["중국·러시아와 맞닿은 북부 국경의 장벽 체계를 다룹니다. 혜산, 룡천, 중강, 대홍단, 무산, 온성, 라선, 수풍호 일대가 사례로 나옵니다.", "대상은 주 울타리와 보조 울타리, 감시초소, 국경경비대 주둔지, 강둑, 공사 야영지, 목재 적치장, 채석장입니다."]], ["위성사진으로 확인된 내용", ["2020년 1월 국경 봉쇄 뒤 방역을 명분으로 장벽이 단계적으로 강화됐습니다. 2020년 9월 룡천에서 초소가 처음 추가로 확인됐고, 2021년 2월에는 전 구간 울타리 건설 지시가 보도됐습니다.", "소형 감시초소는 최대 1만 5천 개로 추정됐다가 일부가 철거되어 지금은 1만~1만 3천 개 수준으로 제시됩니다.", "주 울타리는 전기가 흐르는 이중 철책이고 그 뒤에 나무나 갈대로 만든 보조 울타리가 더해졌습니다.", "공사에는 국경경비대, 지방 노동동원대, 11군단이 동원됐고 현장 숙소는 수십~수백 명 규모로 여러 곳에 흩어져 있습니다. 과거 방치됐던 산지와 수풍호 같은 저수지에도 울타리가 설치됐습니다.", "현재 확인된 울타리 총연장은 약 2,100km이고 국경경비대 주둔지는 400곳이 넘습니다. 2023년 탈북민의 한국 입국은 196명에 그쳤습니다."]], ["필자의 분석과 결론", ["북부 국경이 민간 국경 가운데 가장 엄격하게 통제되는 곳 중 하나가 됐다고 평가합니다. 초기에 과하게 배치된 초소와 경비 인력은 이후 일부 줄었습니다.", "중국 쪽 강화 조치와 해안 울타리 확충까지 고려하면 탈북 규모가 과거 수준으로 돌아가기는 어렵다고 봅니다."]]], "key": ["2020년 봉쇄 이후 북부 국경 장벽이 단계적으로 강화된 과정을 정리했다.", "확인된 울타리는 약 2,100km, 국경경비대 주둔지는 400곳이 넘는다.", "감시초소는 한때 1만 5천 개로 추정됐다가 일부 철거됐다.", "탈북 규모가 과거 수준으로 돌아가기는 어렵다고 본다."]},
+{"id": "palace-highway", "cat": "econ", "date": "2024-06-09", "en": "Kim's 116-km-Long Palace Highway", "ko": "김씨 일가의 116km 궁전 고속도로", "path": "/2024/06/kims-116-km-long-palace-highway.html", "sections": [["대상", ["평안북도에 있는 김씨 일가 별장·궁전 전용 고속도로 약 116km를 다룹니다. 동쪽 끝 향산 일대 별장과 서쪽 끝 장송 궁전 단지를 잇습니다.", "향산 별장 진입로와 오봉리 지도자 전용 열차역으로 이어지는 도로도 함께 봅니다."]], ["위성사진으로 확인된 내용", ["1990년대 초 약 3년에 걸쳐 지어졌고 도로 양옆에 나무가 심어져 있습니다. 국도에서 갈라져 산지를 지나 장송 궁전까지 이어지며 향산 별장은 분기점에서 약 20km 떨어져 있습니다.", "일반 도로와 만나는 교차로는 14곳인데 일부는 터널이 막혔을 때 쓰는 우회로이고 하나는 군부대 진입로입니다.", "건설 과정에서 기존 지방도로 여러 곳이 끊겨 장거리 이동에 쓸 수 없게 됐고, 기존 북부 도로의 상당 부분은 버려지거나 비포장 길로 남았습니다.", "오봉리 열차역은 1990~91년경 지어졌고 지하 지원 시설을 갖췄으며 도로로 고속도로와 약 12km 이어집니다. 도로는 시가지전 훈련장과 대형 군 기지 2곳, 태천 탄도미사일 기지에서 5km 안쪽을 지납니다.", "장송 활주로는 2017년경 지어졌고 장송과 향산에 헬기장이 있습니다. 교통 흐름은 거의 관찰되지 않고 일부 교차로는 막힌 것으로 보입니다."]], ["필자의 분석과 결론", ["김정일이 비행을 꺼려 주로 열차와 차량을 썼기 때문에 그를 위한 전용 도로가 지어진 것으로 해석합니다.", "김정은은 비행기와 헬기를 선호해 활주로와 헬기장을 갖췄으므로 지금은 이 도로의 활용도가 불분명하고 이용이 크게 줄었을 가능성이 있다고 봅니다. 도로는 여전히 출입이 제한돼 있습니다.", "주민의 기반 시설을 끊고 막대한 자원을 들여 일가의 사유 도로를 만든 사례로 평가합니다."]]], "key": ["평안북도에 김씨 일가 전용 고속도로 약 116km가 1990년대 초에 지어졌다.", "향산 별장과 장송 궁전을 잇고 오봉리 지도자 열차역과도 연결된다.", "건설 과정에서 주민이 쓰던 지방도로가 여러 곳 끊겼다.", "김정은 시기에는 이용이 크게 줄었을 가능성이 있다."]},
+{"id": "lost-villages", "cat": "soc", "date": "2024-05-22", "en": "Lost Villages of the DMZ", "ko": "비무장지대의 사라진 마을들", "path": "/2024/05/lost-villages-of-dmz.html", "sections": [["대상", ["1953년 정전협정으로 생긴 비무장지대 일대에서 사라진 마을들을 다룹니다. 해안, 평야, 습지, 산림, 산악 지대에 걸쳐 있던 농촌 마을과 읍입니다.", "사시리, 포구진, 강정, 통장리 같은 개별 지역과 한강 하구의 옛 성곽이 사례로 나옵니다."]], ["확인한 방법과 내용", ["1969년 CIA 지도로 대략 위치를 잡고 1953년 정전협정 지도로 보정했습니다. 위치 정확도는 중심에서 약 50~70m로 봅니다.", "DMZ 일대에는 마을 466개와 읍 20곳이 있었다고 알려져 있고, 필자는 큰 마을·읍 139곳의 위치를 표시했습니다.", "한국전쟁 중 폭격이 집중됐고 지금은 건축 잔해가 거의 남아 있지 않습니다. 여러 폭탄 구덩이가 관측되며 그 인근 1km 안에 네 개 마을이 있었습니다.", "원래 DMZ 폭은 4km였으나 경계가 옮겨져 지금은 약 40% 줄어든 것으로 보고됩니다. 사시리 일부 마을은 울타리 밖 약 1.5km 지점에 있고 보이는 인공 구조물은 북한 군 시설뿐입니다.", "포구진은 경계 초소의 텃밭이 됐고 강정은 금강산 고속도로로 대체됐습니다. 통장리는 남측에 있고 개성공단 도로가 북쪽 외곽을 지납니다."]], ["필자의 분석과 결론", ["수십 년의 시간, 목재 건물 철거와 소각, 석재 반출, 군사 목적의 주기적 소각, 농경이 겹쳐 흔적이 거의 지워졌다고 봅니다.", "옛 성곽 같은 일부 유적은 출입 제한으로 현장 조사가 어려워 해석에 한계가 있습니다. 2022년 한국 통일부가 여러 마을을 메타버스로 재현한 사례도 소개합니다.", "생존 주민이 줄며 마을에 대한 기억도 사라질 위험이 있어, 위성고고학 같은 도구로 기록에 남길 수 있다고 결론짓습니다."]]], "key": ["정전협정으로 사라진 DMZ 일대 마을들의 위치를 옛 지도로 복원했다.", "큰 마을·읍 139곳의 위치를 표시했고 정확도는 50~70m로 본다.", "폭격과 철거, 소각, 농경이 겹쳐 흔적이 거의 남지 않았다.", "기억이 사라지기 전에 기록으로 남기자고 결론짓는다."]},
+{"id": "pakchon", "cat": "nuke", "date": "2024-04-01", "en": "Reprocessing Activity at the Pakchon Uranium Concentration Pilot Plant", "ko": "박천 우라늄 농축 시험 공장의 재처리 활동", "path": "/2024/04/reprocessing-activity-at-pakchon.html", "sections": [["시설", ["평안북도 박천의 우라늄 농축 시험 공장입니다. 북한 최초의 우라늄 농축 시설로, 흑연 가공 시설을 고쳐 1982년부터 우라늄 광석을 옐로케이크로 가공했습니다.", "2002년 이후에는 사실상 대기 상태로 보이지만 낮은 수준의 활동은 이어져 온 것으로 알려져 있습니다."]], ["위성사진으로 확인된 변화", ["2021년 9월까지 폐기물 재처리용으로 보이는 건물 일부가 들어섰고 건조 물질 보관 시설과 지원 구조물이 있었습니다. 오래된 폐기물 저장고에서 물질을 꺼내는 작업도 이미 진행 중이었습니다.", "2021년 9월부터 2024년 2월 사이에 폐기물 저장고에 화학·슬러리 탱크 7기 안팎이 추가되고 약 240㎡ 규모의 새 침전 연못과 소형 지원 구조물이 생겼습니다.", "2021~2024년에는 주요 산업 구역의 지원 건물 2동의 지붕이 교체됐습니다."]], ["필자의 분석과 결론", ["두 가지 가능성을 듭니다. 폐기물을 재처리해 희토류나 남은 우라늄을 회수하는 것, 아니면 산업 폐기물을 정화하는 환경 복구입니다.", "북한의 환경 관리 실적을 볼 때 복구 작업일 가능성은 낮다고 봅니다. 명령경제에서는 비용 효율이 크게 중요하지 않으므로 희토류 확보를 위한 재처리일 가능성이 가장 높다는 외부 전문가 견해를 소개합니다.", "중국이 희토류 공급의 대부분을 차지하는 상황에서 제재를 피해 원자재를 확보하려는 전략과도 맞물린다고 봅니다. 다른 핵시설과 광산에도 같은 변화가 있는지 점검해야 한다고 결론짓습니다."]]], "key": ["1982년 가동한 북한 최초의 우라늄 농축 시설에서 폐기물 재처리 정황이 확인됐다.", "2021~2024년 탱크 7기와 침전 연못이 추가됐다.", "희토류나 잔류 우라늄 회수가 목적일 가능성이 높다고 본다.", "다른 핵시설과 광산도 함께 점검할 것을 제안한다."]},
+{"id": "prison-camps", "cat": "soc", "date": "2024-03-24", "en": "North Korea's Prison Camps: 10 years later", "ko": "북한의 수용소: 10년 후", "path": "/2024/03/north-korea-prison-camps-10-years-later.html", "sections": [["대상", ["유엔 북한인권 조사위원회 보고서 10주년에 맞춰 구금 시설 전반을 다시 살핀 글입니다.", "구류장(군 단위마다 있는 것으로 추정되는 약 200곳 중 십여 곳 위치 확인), 교화소(약 40곳 추정, 주요 13곳 위치 확인), 정치범수용소 4곳(개천 14호, 화성 16호, 북창 18호, 청진 25호)이 대상입니다. 회령 22호는 폐쇄됐습니다.", "그 밖에 교양대·단련대 등 700여 개 처벌 시설이 있습니다."]], ["위성사진으로 확인된 내용", ["온성 구류장은 2023년 수감동을 헐고 다층 건물로 바꿨습니다. 새 건물 바닥면적은 약 1,960㎡로 이전의 약 3.5배입니다.", "함흥과 사리원 교화소는 일제강점기에 지어진 건물을 계속 쓰고 있습니다.", "순천 교화소는 2010년 이후 수감동이 35% 늘고 금광 채굴이 강화됐습니다.", "개천 14호는 약 155㎢ 규모이고 2022년 추정 수감자는 약 36,800명입니다. 2017~2019년 수용동 주변 담장이 늘었습니다. 화성 16호는 약 549㎢로 가장 큽니다.", "북창 18호는 1950년대에 세워졌고 2006~2011년 축소된 뒤 2014년경 경비 시설, 2019년경 울타리가 추가됐습니다. 청진 25호는 2010년 경비초소 17개가 늘고 2018~2019년 건물이 철거됐으며 2020년 450㎡가 신축되고 2023년 정문이 보수됐습니다.", "개천 14호 철도에서는 석탄 운반 열차가 약 90톤 적재 화차 23량을 끌고 들어가는 모습이 확인됩니다. 교화소와 정치범수용소 수감자는 약 20만~25만 명으로 추정됩니다."]], ["필자의 분석과 결론", ["위성사진으로 볼 때 수용 시설은 여전히 가동 중이고 일부는 규모가 커졌다고 분석합니다.", "시설 일부가 폐쇄됐다고 해서 인권 상황이 나아졌다는 근거는 없다고 봅니다.", "중국의 소극적인 제재 집행과 러시아의 행태로 책임 추궁이 더 어려워졌지만, 개인과 개별 국가가 취할 수 있는 방안은 여전히 있다고 주장합니다."]]], "key": ["유엔 조사위 보고서 10년 뒤 북한 구금 시설을 위성사진으로 다시 점검했다.", "정치범수용소 4곳이 남아 있고 화성 16호는 약 549㎢로 가장 크다.", "수감자는 약 20만~25만 명으로 추정된다.", "일부 폐쇄에도 인권 상황이 나아졌다는 근거는 없다고 본다."]},
+{"id": "sunchon-camp", "cat": "soc", "date": "2024-02-25", "en": "A Review of the Sunchon Kyo-hwa-so", "ko": "순천 교화소 분석", "path": "/2024/02/a-review-of-sunchon-kyo-hwa-so.html", "sections": [["시설", ["평안남도 순천시 서쪽 산악지대, 운봉동 마을 인근의 순천 교화소를 다룹니다. 금광을 끼고 있고 강제노동에 의존하는 것으로 보입니다.", "생존자 증언 없이 위성사진 분석이 주된 자료입니다."]], ["위성사진으로 확인된 변화", ["2001~2002년에는 활동 흔적이 있지만 2002년 12월 영상에는 울타리나 감시초소 없이 건물만 보입니다. 2000년 이전 시설은 매우 작았던 것으로 보입니다.", "2006년에는 구금 시설을 둘러싼 담장이 생겼습니다. 담장 안은 약 1,400㎡, 건물은 약 280㎡이고 광산 시설과 폐석 저류지도 커졌습니다.", "2009년에는 건물이 약 370㎡로 늘고 모서리 감시탑 두 곳을 다시 세웠습니다. 2010년에는 철거 부지에 약 210㎡ 건물이 들어섰고 행정 용도일 가능성이 제기됩니다.", "2011~2013년에 구금 시설이 약 80㎡ 더 늘었고, 2016~2017년에는 광산 주변에 울타리가 부분적으로 설치되어 2017년 10월 건물은 약 500㎡가 됐습니다.", "2019년 말에는 광산 전체를 둘러싸는 울타리와 감시탑 3개가 설치됐고 2020~2022년에는 광산 관리동을 다시 짓고 생산 시설을 늘렸습니다.", "2022년 기준 수감자는 트럭으로 구금 시설과 광산 사이를 오가는 것으로 보입니다. 구금 시설 정문에서 광산 울타리 정문까지 약 36m, 주요 선광 건물까지 약 90m입니다."]], ["필자의 분석과 결론", ["수감자는 2017년 한 연구에서 약 400명으로 추정됐고, 필자는 건물 확장을 근거로 최대 600명까지 가능하다고 봅니다.", "주변 다른 광산에는 교화소와 연계된 흔적이 없다고 봅니다. 수감자는 형기를 채우는 데 그치지 않고 국가 수입을 보태는 노동력으로 쓰이며 금과 광물 외에 군복·직물·식품·가구·신발도 생산된다고 설명합니다.", "일부 수용소가 폐쇄됐지만 체계를 줄이기보다 통합하고 수감자에게서 최대한 자원을 뽑아내는 방향으로 가고 있다는 것이 결론입니다."]]], "key": ["순천 교화소는 금광을 끼고 강제노동에 의존하는 시설이다.", "2006년 담장, 2019년 광산 전체 울타리와 감시탑이 설치됐다.", "수감자는 400~600명으로 추정된다.", "수용소 체계는 축소가 아니라 통합·활용 방향으로 간다고 본다."]},
+{"id": "fuel", "cat": "econ", "date": "2024-01-21", "en": "DPRK's Fuel Transport and Storage Network: an Introduction", "ko": "북한의 연료 수송·저장망", "path": "/2024/01/dprks-fuel-transport-and-storage.html", "sections": [["대상", ["북한의 석유 수송·저장망을 개괄합니다. 남포 핵심 저유소, 대동 중간 저장시설, 평양 중앙 저장단지, 강원도 구음리 시설이 주요 대상이고 주유소와 지방 공급 구조도 함께 다룹니다."]], ["위성사진으로 확인된 내용", ["필자가 식별한 주유소는 190곳이고 그중 69%가 김정은 집권 이후 지어졌습니다. 그것만으로는 공장, 대학, 협동농장의 수요를 채우지 못합니다.", "유엔 제재상 합법 수입 한도는 연간 원유 400만 배럴, 정제유 50만 배럴입니다.", "내부 석유 저장 시설은 약 90곳을 확인했는데 대부분 지하나 방호 구조물 안에 있어 식별이 어렵고 철도 인근에 많습니다.", "남포 저유소는 저장탱크 15기를 갖췄고 2019년 이후 2기가 추가됐으며 12기를 더 들일 공간이 준비돼 있습니다.", "대동 시설은 지름 20~25m의 대형 탱크 4기가 일부 지하에 묻히고 흙으로 덮여 있으며 750m 떨어진 철도 터미널에서 송유관으로 석유를 받습니다. 인근 대공포 포대 5곳과는 1.3km 거리입니다. 평양 중앙 저장단지는 12.4ha 규모입니다.", "구음리 시설에는 철도 변에 길이 10~11m짜리 탱크 15기가 있었습니다. 2004년 영상에서는 탱크가 드러나 있었고 2013년에는 덮여서 통기관만 보입니다. 시설 대부분이 노출형에서 지하·덮개형으로 바뀌는 추세입니다."]], ["필자의 분석과 결론", ["이 저장망은 주유소망과 나란히 운영되는 수십 년 된 배급 체계입니다. 파이프라인이 부족한 나라에서는 이론상 효율적이지만, 지방 간부의 영향력이 커서 횡령과 암시장 유통, 개인 사용으로 빠져나가기 쉽습니다.", "북한은 유엔 상한을 크게 넘겨 수입하고 있고 국경 봉쇄 중에도 이를 유지했습니다.", "공식 통계가 부족한 상황에서 저장 시설의 증설·개보수·철거를 추적하면 수입과 비축 능력을 가늠할 수 있다고 결론짓습니다."]]], "key": ["북한의 석유 수송·저장망 전체를 처음으로 개괄한 글이다.", "주유소 190곳 중 69%가 김정은 집권 이후 지어졌다.", "내부 저장 시설 약 90곳이 확인되고 대부분 지하·덮개형으로 바뀌고 있다.", "저장 시설 변화를 추적하면 수입과 비축 능력을 가늠할 수 있다고 본다."]},{"id": "frontier-farming", "cat": "border", "date": "2023-12-22", "en": "Farming on the Frontier", "ko": "국경 지대의 농사", "path": "/2023/12/farming-on-frontier.html", "sections": [["대상", ["중국·러시아와 맞닿은 국경에서 두 겹의 철책 사이에 끼어 버린 농지와 산림을 다룹니다. 철책 사이 도로의 검문소와 주민들의 개인 경작지(소토지)도 함께 봅니다."]], ["위성사진으로 확인된 내용", ["국경 길이는 1,369.3km이고, 코로나19 대응 과정에서 1,000km가 넘는 새 철책과 수천 개의 감시초소가 생겼습니다.", "두 철책 사이에 낀 농지와 산림은 260㎢가 넘습니다. 철책 간격은 수 미터에서 1km까지 다양하고, 한 구간에서는 17㎢가 갇혔습니다.", "철책이 농경지와 산림을 가로지르고 도로를 끊어 드나들 수 있는 지점이 줄었습니다.", "소토지는 전국적으로 약 55만ha로 추정됩니다."]], ["필자의 분석과 결론", ["이중 철책이 공식 농장뿐 아니라 소토지 경작자의 접근도 막아 지역 식량과 주민 소득에 타격을 준다고 봅니다.", "뇌물로 드나들 수는 있겠지만 그만큼 농민 부담이 늘어난다고 지적합니다.", "방역을 명분으로 한 이동 통제가 전보다 강해졌고 앞으로도 풀리기 어렵다고 결론짓습니다. 철책 사이 땅의 실제 경작 상황을 보여주는 연구는 아직 없다고 덧붙입니다."]]], "key": ["이중 국경 철책 사이에 농지와 산림 260㎢ 이상이 갇혔다.", "코로나19 이후 1,000km 넘는 새 철책이 생겼다.", "공식 농장과 소토지 모두 접근이 막혀 지역 식량에 타격을 준다.", "이동 통제는 앞으로도 완화되기 어렵다고 본다."]},
+{"id": "onpho-tanchon", "cat": "econ", "date": "2023-11-21", "en": "Post-COVID Update - Onpho and Tanchon", "ko": "코로나 이후 근황: 온포와 단천", "path": "/2023/11/post-covid-update-onpho-and-tanchon.html", "sections": [["대상", ["코로나19로 멈췄던 두 사업의 진척을 살핍니다. 온포 휴양소·온천은 2018년 7월 김정은이 낙후를 질책하고 현대화를 지시한 곳입니다. 단천 수력발전소는 2017년 시작된 사업으로 물길 터널이 60km에 달하는, 진행 중인 최대 규모 수력 사업입니다."]], ["위성사진으로 확인된 내용", ["온포: 2019년 무렵 공사를 시작했고 2021~2022년에는 진척이 거의 없었습니다. 2023년 들어 박물관 단지가 완공된 것으로 보이고, 9월 14일 기준 대부분 건물의 외관이 마무리됐습니다.", "단천: 2022년에는 뚜렷한 진척이 없었고, 2023년 9월 7일 영상에서 대형 수압관 공사와 작업자 무리가 확인됩니다. 착공 뒤 6년 가까이 지났지만 완공되지 않았습니다.", "평양종합병원과 원산 관광지구는 위성영상에서 뚜렷한 진척이 보이지 않습니다."]], ["필자의 분석과 결론", ["방역 완화와 교역 재개로 일부 사업이 다시 움직이고 있다고 봅니다.", "온포는 정체만 없으면 2024년 재개장이 가능하다고 전망합니다.", "단천은 수압관이 마지막 단계이고 발전기가 이미 있다면 2024년 가동이 가능하지만, 터빈과 발전기 부품을 구하지 못하면 무기한 방치될 수 있다고 봅니다.", "자재 부족과 방역 여파로 공표한 기한을 지키지 못하는 상황이 여전하다고 결론짓습니다."]]], "key": ["코로나로 멈췄던 온포 휴양소와 단천 수력발전소 공사가 2023년 재개됐다.", "온포는 2023년 9월 대부분 건물의 외관이 마무리됐다.", "단천은 착공 6년이 지나도록 미완공이다.", "자재·부품 조달이 완공 여부를 좌우한다고 본다."]},
+{"id": "inside-nk-2023", "cat": "etc", "date": "2023-10-29", "en": "Inside North Korea 2023", "ko": "2023년판 북한 지도", "path": "/2023/10/inside-north-korea-2023.html", "sections": [["내용", ["필자가 만드는 북한 시설 지도의 2023년 유료판 갱신 내용을 소개하는 글입니다. 분석 글은 아닙니다."]], ["주요 수치", ["2023년판에는 7만 500여 곳이 100여 종으로 분류돼 있습니다. 2021년판보다 약 9% 늘었습니다.", "기념물은 2021년보다 711곳, 군사 시설은 233곳 순증했습니다. 대공포 진지 약 40곳은 비활성으로 재분류됐습니다.", "국경·해안 울타리는 2021년 1,693km에서 2023년 3,684km로 늘었습니다. 감시초소는 약 1만 5천 곳으로 추정되고 그중 4,575곳을 개별 표시했습니다.", "코로나 관련으로 격리 시설 109곳과 평양 방역 장벽이 추가됐습니다."]], ["필자의 설명", ["이번 갱신에서는 김정은 집권기의 변화와 코로나19 이후 기반 시설 변화를 중점적으로 추적했다고 밝힙니다. 국경 울타리와 방역 시설의 확대가 가장 두드러진다고 봅니다."]]], "key": ["북한 시설 지도 2023년판 소개 글이다.", "7만 500여 곳이 담겼고 2021년판보다 약 9% 늘었다.", "국경·해안 울타리가 1,693km에서 3,684km로 늘었다.", "코로나 격리 시설 109곳이 추가됐다."]},
+{"id": "covid-fortress", "cat": "border", "date": "2023-09-15", "en": "Pyongyang: COVID Fortress", "ko": "평양: 코로나 요새", "path": "/2023/09/pyongyang-covid-fortress.html", "sections": [["대상", ["코로나19 시기 평양을 둘러싸고 세워진 방역용 울타리, 초소, 경비대 주둔지, 검문소를 다룹니다. 국경·해안 울타리, 국경과 항구의 소독 시설, 전국의 격리 시설도 함께 정리합니다."]], ["위성사진으로 확인된 내용", ["평양 둘레에서 뚜렷하게 확인되는 울타리가 63.2km, 연결 여부가 불분명한 초소 줄이 22.9km로 합쳐서 86.1km입니다.", "초소는 75~100m 간격으로 약 1,000개, 경비대 주둔지는 최소 28곳입니다.", "검문소 35곳 중 20곳이 2020년 이후 새로 생겼습니다.", "2020년 3월 이후 착공해 일부 구간은 2020년 10월경 완성됐고 일부는 2022년 6월까지 공사가 이어졌습니다.", "국경 쪽은 북부 국경 울타리 2,008km, 해안 울타리 1,567km가 확인됩니다. 위성영상 공백으로 전체를 다 파악하지는 못했습니다."]], ["필자의 분석과 결론", ["평양은 원래 허가제 도시인데, 여기에 더해 필요하면 바깥과 끊을 수 있는 다층 보안망을 갖추게 됐다고 봅니다. 기존 공장·농장 울타리와 강, 군사 구역도 일부 활용됐습니다.", "당국이 이 울타리를 알리지 않았고 외부 검증은 이번이 처음이라고 밝힙니다.", "북한이 감염 확산을 이동 차단으로 다뤘고, 국경이 다시 열려도 언제든 재봉쇄할 물리적 기반을 남겨 두었다고 결론짓습니다. 백신이나 지원 대신 봉쇄를 택한 점을 비판합니다."]]], "key": ["코로나 시기 평양 둘레에 약 86km의 방역 울타리와 초소 줄이 생겼다.", "초소 약 1,000개, 경비대 주둔지 최소 28곳, 신설 검문소 20곳이다.", "2020년 3월 이후 착공해 2022년까지 공사가 이어졌다.", "필자는 언제든 재봉쇄할 수 있는 기반이 남았다고 본다."]},
+{"id": "building-bomb", "cat": "nuke", "date": "2023-08-26", "en": "Building North Korea's Bomb", "ko": "북한의 핵무기는 어디서 만들어지나", "path": "/2023/08/building-north-koreas-bomb.html", "sections": [["대상", ["핵무기를 만드는 과정을 단계별로 따라가며 관련 시설을 정리한 글입니다. 연구·교육 기관, 우라늄 광산과 정련 공장, 영변의 농축·재처리 시설, 용덕동 단지, 풍계리 핵실험장, 미사일 기지가 나옵니다."]], ["시설별 내용", ["평산: 광석의 우라늄 함량은 0.26~0.8%이고 연간 최소 1만 톤을 캐는 것으로 추정됩니다. 공장은 1985년 착공해 1995년경 본격 가동됐습니다.", "박천의 시험 공장은 1979년 가동을 시작했고 2002년 이후 사실상 대기 상태입니다.", "영변: 연간 생산능력은 고농축 우라늄 약 100kg, 플루토늄 약 6kg으로 추정됩니다. 농축 시설은 2013년과 2021년에 확장됐습니다.", "용덕동: 1987년경 공사를 시작해 1992년경 대부분 끝났습니다. 2016년 이후 건물 최소 18동이 신축·개보수됐고, 2020년 말 지하 시설 입구를 덮는 건물이 들어섰습니다.", "풍계리: 지하 핵실험이 6차례 있었고 마지막은 2017년 9월입니다. 2018년 5월 갱도 입구 폭파 뒤에도 재가동할 수 있는 상태였고 2022년 새 공사가 포착됐습니다.", "핵탄두는 약 30기로 알려져 있고, 보유 핵물질로 45~55기를 더 만들 수 있다는 추정이 있습니다."]], ["필자의 분석과 결론", ["용덕동을 고폭 렌즈 개발·생산지이자 완성 탄두의 조립·보관 후보지로 봅니다. 개인적 판단이라고 밝힙니다.", "탄두의 실제 배치와 핵 지휘통제 체계는 여전히 추측 단계라고 인정합니다.", "비핵화나 군축 합의를 하려면 비공개 시설을 포함해 이 시설들을 정확히 파악해야 한다고 결론짓습니다."]]], "key": ["핵무기 생산 과정에 따라 관련 시설을 정리했다.", "평산에서 우라늄을 캐고 영변에서 농축·재처리한다.", "용덕동은 탄두 조립·보관 후보지로 본다(필자 판단).", "풍계리는 2018년 폭파 뒤에도 재가동 가능 상태다."]},
+{"id": "underground-pyongyang", "cat": "mil", "date": "2023-07-24", "en": "Kim Jong Un's Underground Pyongyang", "ko": "김정은의 지하 평양", "path": "/2023/07/kim-jong-uns-underground-pyongyang.html", "sections": [["대상", ["평양 중심부의 보안 구역인 당 청사 지구(약 138ha)의 지하 통로와 지하 구조물을 다룹니다. 당 중앙위원회 청사, 김정은의 관저, 주변 건물, 난방·전기·급수를 맡는 설비 단지가 대상입니다."]], ["위성사진으로 확인된 내용", ["집무실과 관저 주변에서 터널 4개가 확인됩니다. 2010년경 관저와 이어지는 지하 통로가 만들어졌고 2018년 북쪽 터널이 새로 생겼습니다.", "2018~2019년에 지어진 건물 3동 아래 지하 주차장으로 이어지는 터널도 4개 있습니다.", "2020년 6월 청사 북쪽 건물 4동의 지하 차고 입구 공사가 있었고, 완공 뒤 유리 지붕으로 덮였습니다.", "2022년 관저가 증축됐고 집무실 쪽 터널 위에 약 60×30m 크기의 보강 구조물이 세워졌습니다.", "설비용 터널은 폭 5~6m이고 2000년 이후 위성사진에 계속 보입니다. 터널 안에 소형 전기 열차가 다닌다는 보도는 뒷받침할 증거를 찾지 못했습니다."]], ["필자의 분석과 결론", ["관저와 집무실을 잇는 터널은 사람과 차량의 안전한 이동용으로, 설비 터널은 건물 지원용으로 봅니다.", "평양 전역을 잇는 장거리 지하 교통망은 의문이지만, 지휘소와 비상 탈출로를 잇는 국지적 연결망은 충분히 그럴듯하다고 평가합니다.", "지하 시설이 많아 지도부를 겨냥한 작전은 성공 가능성이 낮다고 보고, 북한의 지하 시설 밀도가 세계 최고 수준일 가능성이 크다고 결론짓습니다."]]], "key": ["평양 당 청사 지구의 지하 통로와 구조물을 정리했다.", "집무실·관저 주변 터널 4개, 신축 건물 지하 주차장 터널 4개가 확인된다.", "2022년 집무실 쪽 터널 위에 보강 구조물이 생겼다.", "국지적 지하 연결망은 그럴듯하지만 도시 전역 지하망은 의문이라고 본다."]},
+{"id": "airports", "cat": "mil", "date": "2023-06-20", "en": "Bye, Bye Airports", "ko": "사라지는 비행장들", "path": "/2023/06/bye-bye-airports.html", "sections": [["대상", ["김정은 집권 이후 바뀐 비행장과 활주로 현황을 2018년 글 이후 기준으로 갱신합니다. 관저 전용 활주로, 평양의 요인용 헬기장, 폐쇄돼 농장이 된 군용 비행장, 확장된 순천 비행장이 나옵니다."]], ["위성사진으로 확인된 변화", ["관저 전용 활주로 2곳은 2019년 승마장으로 바뀌었고, 묘향산 활주로는 2021년 철거됐습니다.", "평양의 요인용 헬기장(2015년 건설)은 철거 중이고 그 자리에 새 건물 단지가 들어서고 있습니다.", "경성 기지는 2018년, 연포 기지는 2022년에 철거돼 채소 온실농장이 됐습니다. 민간으로 넘어간 군 부지는 약 5㎢ 이상으로 추정됩니다.", "의주 기지는 2021년 폐쇄됐지만 활주로와 시설이 남아 있고, 지금은 중국산 물품을 소독하는 시설로 쓰입니다.", "강동 기지는 2015년 개보수 뒤 2019~2020년 철거됐습니다.", "순천 기지는 2021~2023년에 활주로 300m 연장, 항공기 엄폐호 16개, 새 계류장 공사가 있었습니다.", "현재 확인된 비행 시설은 128곳이고 폐쇄된 옛 활주로는 18곳입니다."]], ["필자의 분석과 결론", ["철거된 곳 대부분은 중복되거나 덜 중요한 비행장이어서 군사력에 미친 영향은 크지 않다고 봅니다.", "주요 군사 기지는 의주를 빼면 거의 영향을 받지 않았다고 평가합니다."]]], "key": ["관저 전용 활주로들이 승마장으로 바뀌거나 철거됐다.", "경성·연포 기지는 철거돼 온실농장이 됐다.", "의주 기지는 소독 시설로, 순천 기지는 확장됐다.", "군사력에 미친 영향은 크지 않다고 본다."]},
+{"id": "golf", "cat": "soc", "date": "2023-05-19", "en": "Tee-up, North Korea's Golf Courses", "ko": "북한의 골프장", "path": "/2023/05/tee-up-north-koreas-golf-courses.html", "sections": [["대상", ["북한의 골프장 세 곳을 다룹니다. 대동강 동쪽 별장의 골프장, 태성호 근처의 평양골프장, 금강산 관광지구 골프장입니다. 옛 양각도 골프장은 2011년 말 철거됐습니다."]], ["위성사진으로 확인된 내용", ["별장 골프장: 1986년 추가된 가장 작은 곳으로 3홀입니다. 2023년 4월 13일 화성-18형 시험발사가 이 근처에서 있었습니다.", "평양골프장: 1987년 개장한 18홀 코스입니다. 2017년 4월 매립 공사를 시작해 2019년 2월 건물 13동 이상이 완공 단계였고 11월 헬기장이 완성됐습니다. 9홀 추가 계획 중 5홀이 들어설 반도는 아직 미완성이고, 이 반도는 2023년 3월 단거리 미사일 발사 장소로도 쓰였습니다.", "금강산 골프장: 2005년 조성, 약 143ha입니다. 2021년 방치된 모습이 확인됐고 2022년 말까지 새 공사 흔적이 없습니다."]], ["필자의 분석과 결론", ["골프장은 특권층과 외국인을 위한 시설이라고 봅니다.", "금강산 골프장은 남측 투자로 지어졌다가 관광 중단 뒤 방치됐고 2019년 발표된 재개발도 실현되지 않았습니다.", "‘북한에 골프장이 하나뿐’이라는 보도는 틀렸고, 실제로는 세 곳이 있지만 모두 일반에 열려 있지 않다고 결론짓습니다."]]], "key": ["북한에는 골프장이 세 곳 있고 모두 일반에 개방되지 않는다.", "평양골프장은 2017년부터 확장 공사가 이어졌다.", "금강산 골프장은 방치 상태다.", "골프장 인근이 미사일 발사 장소로 쓰인 사례가 있다."]},
+{"id": "huichon", "cat": "econ", "date": "2023-04-24", "en": "Construction at Huichon", "ko": "희천의 건설 공사", "path": "/2023/04/construction-at-huichon.html", "sections": [["대상", ["자강도의 공업 도시 희천에서 2020년부터 이어진 건설과, 남쪽 약 13km의 하갑 지하 시설을 다룹니다. 전기제품 공장, 지하 시설, 학교와 주택, 코로나19 격리 시설이 나옵니다."]], ["위성사진으로 확인된 내용", ["전기제품 공장: 2018년 약 12.5ha였던 곳을 2019~2020년 철거하고 약 30ha의 새 단지 공사를 시작했습니다. 2020년 10월~2022년 12월 사이 활동이 거의 없었습니다.", "공장 맞은편에 아파트 21동 규모의 기초 공사가 있었으나 2022년 12월 기준 거의 멈춰 있습니다.", "지하 시설: 언덕을 두르는 3.5km 도로와 추가 터널 6개가 확인되고 내부 터널은 최소 3km로 추정됩니다. 2020년과 2022년에 새 토사 더미가 보여 내부 보수나 확장으로 봅니다.", "격리 시설: 2021년 세워진 180㎡ 건물로 담장, 경비초소, 외곽 울타리가 있습니다.", "학교가 재건되고 주택 14동이 새로 지어졌으며 강 건너에 78채(156세대)가 들어섰습니다.", "하갑: 1991년 착공 뒤 2016년 공사가 재개됐고 2019년 이후 노동자 숙소와 작업장이 들어섰습니다."]], ["필자의 분석과 결론", ["공장과 지하 시설이 지하 생산 시설인지 방호 저장 시설인지는 위성사진만으로 단정할 수 없다고 봅니다. 북한의 다른 ‘전기제품’ 공장이 군수와 연관된 사례가 있다는 점은 짚습니다.", "공사 중단은 코로나19에 따른 경제 타격의 영향일 수 있다고 봅니다.", "하갑은 32년째 용도가 불분명하지만 공사가 이어지고 있어 계속 관찰해야 한다고 결론짓습니다."]]], "key": ["희천에서 2020년부터 공장 재건, 지하 시설 공사, 주택 건설이 이어졌다.", "전기제품 공장은 약 30ha 규모로 다시 짓다가 공사가 멈췄다.", "지하 시설의 내부 터널은 최소 3km로 추정된다.", "하갑 지하 시설도 2016년 이후 공사가 재개됐다."]},
+{"id": "map-update-11", "cat": "etc", "date": "2023-02-26", "en": "AccessDPRK Free Map Update 1.1", "ko": "무료 지도 1.1 갱신", "path": "/2023/02/accessdprk-free-map-update-11.html", "sections": [["내용", ["2021년에 공개한 무료 지도를 1.1판으로 갱신했다는 안내 글입니다. 분석 글은 아닙니다."]], ["주요 내용", ["전면 재제작이 아니라 달라진 부분만 반영했습니다.", "구글어스의 행정구역 경계 수정에 맞춰 평양 소속이던 약 800곳을 해당 도로 옮겼습니다.", "대공포 진지 약 100곳의 위치를 갱신하고 DMZ 철책선을 다시 그렸습니다.", "항목은 6만 1천여 개이고, 유료판은 2023년 중 전면 갱신할 예정이라고 밝혔습니다."]]], "key": ["무료 지도 1.1판 갱신 안내다.", "평양 소속 약 800곳을 다른 도로 재분류했다.", "대공포 진지 약 100곳과 DMZ 철책선을 갱신했다.", "항목은 6만 1천여 개다."]},
+{"id": "coastline", "cat": "econ", "date": "2023-02-20", "en": "North Korea's Expanding Coastline", "ko": "넓어지는 북한의 해안선", "path": "/2023/02/north-koreas-expanding-coastline.html", "sections": [["대상", ["북한 전역의 간척지를 측정한 글입니다. 약 97%가 서해안에 있고, 동해안에서는 라선, 단천항 확장, 원산만 습지 등을 다룹니다."]], ["측정 결과", ["공개 자료, 1960~70년대의 해제된 정찰위성 사진, 1940년대 이후 지도를 비교해 측정했습니다.", "간척이 끝났거나 진행 중인 땅은 총 약 1,049㎢이고 그중 약 1,025㎢가 서해안입니다. 대부분 농경지이고 일부는 염전, 양식장, 항만 시설입니다.", "비단섬 일대는 1958년 제방 공사로 약 52㎢가 조성됐습니다.", "대계도는 1985년 약 15km 제방이 완공됐고 최종 목표 약 125㎢의 절반쯤 진행됐습니다.", "홍건도 일대는 약 10,200ha가 진행 중이고 제방이 약 45km입니다.", "남포 해안은 42km 해안선에 약 116.5㎢가 조성됐습니다.", "2010년 이후 200㎢가 넘는 수역이 막혔습니다. 간척 목표는 3,000㎢입니다."]], ["필자의 분석과 결론", ["간척은 식량 자급과 항만 확대를 노리지만 대부분 습지와 갯벌 위에서 이뤄져 생태계 피해가 크다고 봅니다.", "습지가 사라지면 폭풍 해일의 완충이 없어지고, 제방이 낮으면 농지가 잠길 수 있으며, 해수면 상승으로 염수가 스며들면 생산성이 크게 떨어질 수 있다고 지적합니다.", "단기적인 식량 효과에 비해 장기 환경 비용과 지속 가능성이 불확실하다며 회의적으로 평가합니다."]]], "key": ["북한의 간척지는 총 약 1,049㎢이고 97%가 서해안에 있다.", "대계도, 홍건도, 남포 해안이 주요 사례다.", "2010년 이후 200㎢ 넘는 수역이 막혔다.", "필자는 생태계 피해와 해수면 상승 위험을 들어 회의적으로 본다."]},
+{"id": "pyongsan-reservoir", "cat": "nuke", "date": "2023-01-05", "en": "Pyongsan Uranium Plant Reservoir Expansion", "ko": "평산 우라늄 공장의 저수지 확장", "path": "/2023/01/pyongsan-uranium-plant-reservoir.html", "sections": [["대상", ["평산 우라늄 정련 공장의 폐기물 저수지와, 그 동쪽 골짜기에 새로 만들고 있는 저수지를 다룹니다. 하류에는 약 2km 거리에 남쪽으로 흐르는 례성강이 있습니다."]], ["위성사진으로 확인된 내용", ["눈에 보이는 폐기물 퇴적 면적은 2006년 약 2ha에서 2017년 약 6.1ha, 최근 최소 13.2ha로 늘었습니다.", "기존 저수지는 1990년 건설됐고 쓸 수 있는 면적은 약 35ha입니다. 폐기물 더미가 제방 높이에 거의 닿았습니다.", "2022년 초 기존 저수지에서 새 골짜기로 이어지는 약 175m 길이의 도랑 공사가 확인됩니다.", "약 1km 떨어진 곳에서 새 댐의 기초 굴착이 보이고 댐 길이는 약 165m로 추정됩니다.", "새 저수지 면적은 16~19ha로 추정되고, 최근 생산량 기준으로 15~20년치 폐기물을 담을 수 있다고 계산합니다."]], ["필자의 분석과 결론", ["핵탄두를 크게 늘리려면 우라늄 생산을 늘려야 하고 폐기물 공간도 더 필요하다는 것이 핵심 논지입니다.", "기존 저수지에 아직 여유가 있는데도 새 저수지 공사를 시작한 것은 오랜 기간 생산을 이어가려는 계획을 보여준다고 평가합니다.", "새 저수지에 차수 시설을 할지, 지하수와 례성강 오염을 막을 조치를 할지가 지켜볼 점이라고 봅니다."]]], "key": ["평산 우라늄 공장 옆에 새 폐기물 저수지가 조성되고 있다.", "폐기물 퇴적 면적은 2006년 약 2ha에서 최근 13.2ha 이상으로 늘었다.", "새 저수지는 15~20년치 폐기물을 담을 규모로 추정된다.", "장기 생산 계획의 신호이며 강 오염 우려가 있다."]},
+{"id": "accessdprk-2022", "cat": "etc", "date": "2023-01-03", "en": "AccessDPRK in 2022", "ko": "2022년의 AccessDPRK", "path": "/2023/01/accessdprk-in-2022.html", "sections": [["내용", ["블로그의 2022년 활동을 돌아보고 2023년 계획을 밝힌 운영 글입니다. 분석 글은 아닙니다."]], ["주요 사실", ["김정은 집권 10년을 다룬 12편 연재를 2022년 2월에 마쳤습니다.", "2022년에 글 14편을 올렸고 누적 글은 156편입니다. 연간 방문자는 2021년보다 40% 이상 늘었습니다.", "방공 시설 1,500곳 이상을 검토해 지도를 갱신하고 DMZ의 요새화 시설을 정리했습니다.", "2023년에는 책 집필과 주택·간척·군사 토지 이용 지도 작업, 2021년 지도 갱신을 계획한다고 밝혔습니다."]]], "key": ["블로그의 2022년 활동 보고와 2023년 계획이다.", "2022년에 글 14편을 올렸다.", "방공 시설과 DMZ 시설 지도를 정리했다.", "분석 글은 아니다."]}
+,{"id": "dmz", "cat": "mil", "date": "2022-12-21", "en": "Dissecting the DMZ", "ko": "비무장지대 해부", "path": "/2022/12/dissecting-dmz.html", "sections": [["대상", ["군사분계선에서 북쪽으로 약 5km 이내에 있는 북한군 시설을 정리한 글입니다. 관측소, 전진 초소, 갱도 포병 진지, 박격포 진지, 철책, 대전차 장애물, 도로 차단물, 방공 시설이 포함됩니다.", "이 지역을 맡는 제1·2·4·5군단과 주변 공군기지, 미사일 부대 배치도 함께 설명합니다."]], ["위성사진으로 집계한 수치", ["철책은 대부분 구간에서 전기 철책이 이중으로 놓여 있고 두 선의 간격은 0.5~1km입니다. 개인호는 약 1만 개, 안쪽 철책의 출입문은 99개 이상입니다.", "5km 구역 안에 대전차호·장벽이 80km 이상, 콘크리트 대전차 장애물이 56곳, 도로 차단물이 약 170곳 있습니다.", "2021년 지도 기준 독립 관측탑 544개, 전진 초소 183개, 유인 시설 1,700곳 이상입니다. 둘째 철책 뒤 1~2km에는 요새화 진지와 후방 기지가 약 800곳 있습니다.", "갱도 포병 진지는 5km 안에 69곳이고, 2009~2017년에 새로 지은 포병·방사포 진지가 126곳입니다.", "방공은 50km 안에 지대공미사일 포대 8곳, 100km 안에 10곳이 더 있고 대공포 포대는 약 200곳입니다. 지상군의 약 70%가 평양–원산선 남쪽에 배치돼 있습니다."]], ["필자의 분석과 결론", ["낡은 장비와 시설이 많지만 꾸준히 보수되고 새 시설이 추가되는 다층 방어선이라고 평가합니다. 침공로를 막고 진격을 늦추도록 설계됐다고 봅니다.", "전방 진지는 집중 공격을 받으면 72시간 안에 상당 부분 파괴될 수 있지만, 내륙의 미사일 기지와 이동식 미사일이 남아 완전한 제압은 어렵다고 봅니다.", "DMZ는 재래식 전쟁을 억제하는 인계철선 역할을 하고, 핵 억지력이 더해지며 충돌 비용이 더 커졌다고 결론짓습니다."]]], "key": ["군사분계선 북쪽 5km 구역의 북한군 시설을 집계했다.", "관측탑 544개, 전진 초소 183개, 유인 시설 1,700곳 이상이다.", "대전차 장애물과 갱도 포병 진지가 겹겹이 놓인 다층 방어선이다.", "필자는 재래식 전쟁을 억제하는 인계철선으로 평가한다."]},
+{"id": "detention", "cat": "border", "date": "2022-11-20", "en": "Possible Detention Centers Built Across Country", "ko": "전국에 지어진 구금 시설 추정 건물", "path": "/2022/11/possible-detention-centers-built-across.html", "sections": [["대상", ["북한 전역에 새로 들어선 소규모 담장 시설 34곳을 다룹니다. 처음 발견한 곳은 혜산이고, 대도시보다 소도시와 읍 외곽에 주로 있습니다."]], ["위성사진으로 확인된 내용", ["대부분 작은 건물 한 채를 담장이 두르고 그 바깥을 한두 겹의 울타리가 감쌉니다. 출입구에 경비가 있고 감시탑도 있습니다.", "3곳은 2019년에, 나머지는 2020~2022년에 지어졌습니다. 혜산 시설은 2021년 건설입니다.", "34곳 중 16곳은 용도가 불분명한 기존 건물을 활용했습니다.", "면적은 대부분 130~200㎡이고 가장 작은 곳은 약 90㎡입니다. 가장 큰 운산 단지는 기존 건물을 합쳐 약 1,400㎡입니다."]], ["필자의 분석과 결론", ["어떤 형태의 구금 시설일 가능성이 크다고 봅니다.", "코로나19 격리 시설일 수 있다는 해석도 제시합니다. 대부분 팬데믹 이후 도시 외곽에 지어졌기 때문입니다. 다만 격리 시설로 쓰기에는 너무 작다고 지적합니다.", "군 저장고, 곡물 시설, 노동자 숙소일 가능성은 입지·구조·경비 수준을 근거로 배제합니다.", "위성사진만으로는 확정할 수 없다고 밝힙니다. 필자는 2025년 글에서 이 계열 시설을 코로나 격리 시설로 다룹니다."]]], "key": ["전국 34곳에서 담장과 울타리로 둘러싼 소형 시설이 확인됐다.", "대부분 2020~2022년에 지어졌고 면적은 130~200㎡ 정도다.", "필자는 구금 시설 또는 코로나 격리 시설 가능성을 제시한다.", "위성사진만으로는 용도를 확정하지 못했다."]},
+{"id": "mining", "cat": "econ", "date": "2022-10-24", "en": "Mining and National Defense", "ko": "광업과 국방", "path": "/2022/10/mining-and-national-defense.html", "sections": [["대상", ["국방 산업에 필요한 광물을 대는 광산들을 소개합니다. 평산 우라늄 광산과 정련 공장, 흑연·구리·티타늄·금·철·텅스텐·몰리브덴 광산, 검덕 광산 지대가 나옵니다."]], ["위성사진과 수치", ["흑연 광산은 최근 노천 채굴장에 물이 고이고 폐기물 연못이 말라 경작 흔적이 보입니다. 남북 합작이 무너지고 제재가 강해진 뒤 생산이 준 것으로 봅니다.", "티타늄 광산의 광미 저수지는 2011년 12.2ha에서 2021년 25ha로 두 배 넘게 늘었습니다.", "철광산 한 곳은 노천 채굴장 길이가 2.7km이고, 4km 컨베이어로 폐석을 바다로 보내 간척 제방을 쌓는 데 썼습니다. 2013~2014년 항구가 지어졌고 태양광 패널 15,700㎡와 풍력 터빈이 설치됐습니다.", "혜산 구리 광산은 2007년 침수된 뒤 복구에 첫해 820만 달러가 들어갔고, 연 5만~7만 톤 능력으로 추정되지만 완전 가동된 적이 없습니다.", "2021년 지도에서 확인된 광산은 2,001곳입니다. 평산 정련 공장은 1990년경 지어졌고 검덕의 마그네사이트 매장량은 약 23억 톤으로 추정됩니다."]], ["필자의 분석과 결론", ["북한이 제재와 기술 한계 속에서도 국내 광물 공급을 늘려 국방 산업의 원자재 의존을 줄이려 한다고 봅니다.", "자원량은 많지만 채굴 기반이 부실하고 합금·가공 기술이 부족하며, 홍수·전력난·제재·코로나19가 생산을 제약한다고 지적합니다.", "검덕 지대는 전략적 중요성이 커서 대규모 투자가 지시됐다고 강조합니다."]]], "key": ["국방 산업에 광물을 대는 주요 광산을 정리했다.", "지도에서 확인된 광산은 2,001곳이다.", "자원은 많지만 기반 시설·기술·전력 부족이 생산을 제약한다.", "검덕 지대의 전략적 중요성을 강조한다."]},
+{"id": "aaa-guns", "cat": "mil", "date": "2022-09-24", "en": "In North Korea Thousands of Guns Point to the Sky", "ko": "북한에서는 수천 문의 포가 하늘을 향한다", "path": "/2022/09/in-north-korea-thousands-of-guns-point.html", "sections": [["대상", ["북한 전역의 대공포 진지, 지대공미사일(SAM) 포대, 조기경보 레이더를 정리한 글입니다.", "평양의 3중 방어선과 SAM 고리, 룡성 관저 전용 방어 고리, 남포·영변·원산·함흥·청진 등 주요 방어 지역, 개성–문산 축선을 다룹니다."]], ["집계 수치", ["현재 쓰이는 대공포 진지는 1,463곳, 포는 8,641문으로 집계됩니다. 진지의 약 90%에 포가 놓여 있어 약 7,777문이 즉시 쓸 수 있는 상태로 추정됩니다.", "폐쇄된 진지는 521곳입니다. 철거되지 않은 곳이 많아 공개 지도에 현역 시설로 잘못 표시된 경우가 있습니다.", "SAM 포대는 57~61개이고 그중 2개가 새 시설입니다. 대부분 S-25, S-75, S-125 같은 소련제 체계입니다.", "평양에는 대공포 진지 400여 곳이 3개 방어선으로 놓여 있고 바깥 두 고리에 SAM 포대 19개가 있습니다.", "신형 SAM은 매체에서 선전됐지만 공개 위성영상만으로는 실전 배치가 검증되지 않았습니다."]], ["필자의 분석과 결론", ["해안, DMZ, 주요 도시, 군사·산업 시설을 겹겹이 감싸는 다층 구조로, 밀도로는 세계에서 가장 촘촘한 수준이라고 평가합니다.", "대공포는 사거리가 짧은 저고도 방어 수단이지만 겹쳐 배치돼 침투 항공기에 큰 위협이 된다고 봅니다.", "개성–문산 축선에 가장 많은 대공 화력이 몰려 있고, 국토의 약 75%가 방공망에 덮여 있으며 공백은 중국 국경의 고산지대에 몰려 있다고 정리합니다."]]], "key": ["현역 대공포 진지 1,463곳, 포 8,641문으로 집계된다.", "폐쇄 진지 521곳, SAM 포대는 57~61개다.", "평양은 3중 방어선과 SAM 고리로 가장 두텁게 방어된다.", "국토의 약 75%가 방공망에 덮여 있다고 평가한다."]},
+{"id": "archeology", "cat": "soc", "date": "2022-08-19", "en": "Archeology in North Korea", "ko": "북한의 고고 유적", "path": "/2022/08/archeology-in-north-korea.html", "sections": [["대상", ["위성사진으로 찾은 북한의 역사 유적을 다룹니다. 성곽, 고분, 사찰, 산성, 그리고 동물 우리로 추정되는 석축 구조물이 나옵니다."]], ["확인된 내용", ["필자가 확인한 유적은 400곳 이상, 대형 고분은 900기 이상입니다. 고분은 황해남도와 평안남도 서해안 쪽에 몰려 있고 황해남도에만 3분의 1 이상이 있습니다.", "북한의 국보급 유적 목록은 193곳, 그 밖의 문화재 목록은 약 1,800건이지만 대부분 정확한 위치가 없어 전부 지도에 옮기지는 못했습니다.", "옛 석축 장성은 일부 구간이 상당히 남아 있으나 산줄기 구간은 침식돼 식별이 어려워, 요새 위치로 경로를 추정했습니다.", "동물 우리로 보이는 석축 구조물은 3개 권역에서 총 172km 이상 확인됩니다. 원형 울타리는 지름 약 70m로 크기와 모양이 일정합니다.", "산성 후보지는 16곳입니다. 연대는 위성영상만으로 알 수 없습니다.", "안국사는 503년 창건된 사찰로 한국전쟁 때 소실됐다가 복원됐습니다."]], ["필자의 분석과 결론", ["북한의 고고학 연구는 이념의 영향을 받아 신뢰성에 의문이 있다고 봅니다.", "체제가 고대 유적을 통치 정당성에 활용하기 때문에 보존할 동기는 있다고 평가합니다.", "석축 구조물은 옛 사냥·목축 체계와 닮았지만 모양이 정형적이라 19~20세기에 만들어졌을 수도 있다고 보고, 한국 고고학자의 확인을 구합니다.", "북한 고고학의 발전은 외부 협력 여부에 달려 있다고 결론짓습니다."]]], "key": ["위성사진으로 역사 유적 400곳 이상, 대형 고분 900기 이상을 확인했다.", "고분은 황해남도와 서해안 쪽에 몰려 있다.", "동물 우리로 보이는 석축 구조물이 172km 이상 이어진다.", "연대와 용도는 위성사진만으로 확정할 수 없다."]},
+{"id": "tunnels", "cat": "mil", "date": "2022-07-22", "en": "Tunnels to Nowhere", "ko": "어디로도 통하지 않는 터널", "path": "/2022/07/tunnels-to-nowhere.html", "sections": [["대상", ["교통이나 생산 목적이 뚜렷하지 않은 터널 네 곳을 다룹니다. 량강도의 중국 국경 인근 터널, 평양 북부의 터널, 온성군의 터널, 그리고 통제된 도로망 안에 있는 이른바 ‘비밀 도로’ 터널입니다."]], ["위성사진으로 확인된 내용", ["량강도 터널: 2016년경 지어진 것으로 보이고 입구 폭은 약 10m입니다. 2019년 9월 19일과 2021년 9월 11일 영상에 차량이 보이며 출구는 확인되지 않습니다.", "평양 터널: 2017년 4월경부터 2019년 4~5월까지 공사했고 입구 폭은 약 11m입니다. 2019년 4월 11일 영상에서 위장망에 덮여 있습니다. 토사 더미로 추정한 굴착량은 4,200㎥로, 길이 약 95m 규모로 봅니다.", "온성 터널: 2017년 말~2019년 중반에 지어졌고 폭 9~10m입니다. 중국 국경에서 6~7km 떨어져 있습니다.", "‘비밀 도로’ 터널: 1984년 이후 영상에서 대규모 굴착 흔적은 뚜렷하지 않고, 출구로 보이는 지점이 약 0.7km 떨어져 있습니다."]], ["필자의 분석과 결론", ["량강도 터널은 저장고이거나 은폐 발사 시설일 수 있으나 추측이라고 밝힙니다. 진입로 상태로 볼 때 초대형 이동식 발사대는 쓰기 어렵다고 봅니다.", "평양 터널은 군 시설 근처이고 위장망을 쓴 점에서 은폐 목적일 수 있다고 봅니다.", "온성 터널은 군사적으로 특별한 이유가 보이지 않습니다.", "‘비밀 도로’ 터널은 지도부용 터널망의 일부이거나 차량 행렬이 잠시 피하는 곳일 가능성을 제기합니다.", "네 곳 모두 용도는 확인되지 않았습니다."]]], "key": ["용도가 불분명한 터널 네 곳을 다룬다.", "대부분 2016~2019년에 지어졌고 입구 폭은 9~11m다.", "저장고, 은폐 시설, 지도부용 대피 공간 등의 가능성이 제시된다.", "모두 추측 단계다."]},
+{"id": "underground", "cat": "mil", "date": "2022-06-06", "en": "The Largest Underground Sites in North Korea", "ko": "북한에서 가장 큰 지하 시설들", "path": "/2022/06/the-largest-underground-sites-in-north.html", "sections": [["대상", ["확인된 지하 시설 2,500여 곳 가운데 미사일 기지를 뺀 대형 14곳을 다룹니다.", "무기 공장 3곳, 지하 공군기지 6곳, 용도 불명 3곳, 폐쇄·미사용 2곳으로 나누고, 지도부용 지하 도로·철도와 전용 열차역도 소개합니다."]], ["시설별 내용", ["강계의 무기 공장: 지상 약 99ha, 길이 1.8km의 산 안에 입구가 여럿 있고 종사자는 최소 2만 명으로 추정됩니다. 1991년 11월 30일 큰 폭발이 있었고 복구에 3~4년이 걸렸습니다.", "방현 항공기 공장: 1960년대 건설, 길이 약 1.5km, 주 입구 폭 약 14m입니다. 2017년 7월 4일 화성-14형이 이 일대에서 발사됐습니다.", "함흥 북쪽의 기계 공장: 2016년부터 지상 시설을 다시 짓고 있고 지하 공간은 29만~40만㎡로 추정됩니다.", "지하 공군기지: 온천 기지는 실제로 쓸 수 있는 지하 활주로가 있는 유일한 곳입니다. 강다리 기지는 약 750m 지하 활주로를 1998년부터 공사하다 2018년경 중단한 것으로 보입니다.", "하갑: 약 500m 차량용 터널이 있고 2011~2012년 공사 재개, 2015~2016년 가속됐습니다.", "평양 북쪽 산의 지하 시설: 입구 4곳, 암석 반출량 최소 10만㎥입니다. 2016년 새 토사 더미가 생긴 뒤 2021년까지 약 6,300㎥ 늘었습니다.", "함흥 인근 폐쇄 시설: 1996년 공사를 시작해 2010년대 초 중단됐습니다."]], ["필자의 분석과 결론", ["규모는 위성 정보에 기댄 추정치이고 내부 구조가 불확실해, 이 목록이 실제 상위 14곳이라고 단정할 수는 없다고 밝힙니다.", "하갑은 우라늄 농축설과 국가 기록보관소설이 맞서는데, 인근 국제친선전람관 공사와 시기가 겹친다는 점에서 기록보관소 쪽에 무게를 둡니다.", "강다리 기지는 항공기 운용 흔적이 없어 무기 저장 후보지로 봅니다."]]], "key": ["미사일 기지를 뺀 대형 지하 시설 14곳을 정리했다.", "무기 공장 3곳, 지하 공군기지 6곳, 용도 불명 3곳, 폐쇄 2곳이다.", "온천 기지만 실사용 가능한 지하 활주로를 갖췄다.", "규모는 모두 위성사진에 기댄 추정이다."]},
+{"id": "phishing", "cat": "etc", "date": "2022-05-25", "en": "Phishing for AccessDPRK", "ko": "AccessDPRK를 노린 피싱", "path": "/2022/05/phishing-for-accessdprk.html", "sections": [["내용", ["필자가 북한 연구자를 노린 피싱 공격의 표적이 됐다고 밝히고, 미끼로 쓰인 인터뷰 질문에 대한 자신의 답을 공개한 글입니다. 위성사진 분석 글은 아닙니다.", "수법은 실존 언론인을 사칭해 질문을 보내고, 답장이 오면 암호가 걸린 문서로 악성코드를 보내는 방식입니다. 필자는 이런 시도를 여러 차례 겪었다고 합니다.", "질문의 주제는 우크라이나 전쟁이 북한의 핵 정책에 미칠 영향이었습니다."]], ["필자의 답변 요지", ["우크라이나 사태가 북한의 핵 포기 거부 의지를 크게 바꾸지는 않을 것이라고 봅니다. 북한은 이미 리비아·이라크 사례에서 교훈을 얻었다고 보기 때문입니다.", "2018년 싱가포르 합의는 이행 장치가 없어 상징에 그쳤다고 평가합니다.", "미국의 관심이 우크라이나에 쏠린 틈에 북한이 시험과 도발을 늘릴 가능성이 높다고 봅니다. 글을 쓴 시점 기준 최근 5개월간 미사일 시험이 최소 17회였습니다.", "중국과 러시아는 체제 안정을 위해 지원을 이어갈 것이고 실질적 정책 변화는 크지 않을 것이라고 결론짓습니다."]]], "key": ["필자가 겪은 언론인 사칭 피싱 수법을 공개한 글이다.", "미끼였던 질문에 대한 답변으로 우크라이나 전쟁과 북핵을 논한다.", "북한의 핵 보유 의지는 바뀌지 않을 것으로 본다.", "위성사진 분석 글은 아니다."]},
+{"id": "unit810", "cat": "econ", "date": "2022-04-30", "en": "Military Economy - KPA Unit 810", "ko": "군 경제: 인민군 810부대", "path": "/2022/04/military-economy-kpa-unit-810.html", "sections": [["대상", ["인민군 810부대가 운영하는 것으로 알려진 네 곳을 다룹니다. 평양 남부의 1116호 농장, 신창 양어장, 동해의 해상 연어 양식장, 평양생물기술연구원입니다."]], ["위성사진으로 확인된 내용", ["1116호 농장: 2004년경 조성된 것으로 보이고 온실을 포함해 경작지가 최소 386ha입니다. 2008년경 버섯 농장이 추가돼 2013년 확장됐고, 2017년 이후 온실 약 7,750㎡와 생산 시설이 들어섰습니다. 태양광 어레이 3,600㎡가 전력을 댑니다.", "신창 양어장: 1997년 건설, 약 44ha이며 주로 철갑상어를 기릅니다. 2016년 헬기 착륙장이 생겼고 주변 언덕에 군용 저장 벙커가 많습니다.", "해상 연어 양식장: 선박 최대 10척과 가두리 20개 이상이 확인됩니다. 2006~2014년 사이 전면 재건된 것으로 보입니다.", "생물기술연구원: 원래 약 15,800㎡였는데 2011년 확장을 시작해 2013년경 약 40,000㎡가 됐습니다."]], ["필자의 분석과 결론", ["810부대가 군 경제망의 일부로 외화벌이와 지도층 자금 조달에 관여한다고 봅니다.", "가장 큰 우려는 생물기술연구원입니다. 농업용 미생물 생산 설비는 생물무기 생산에도 돌려쓸 수 있는 이중용도 시설이라는 점을 듭니다.", "잠재적 생물무기 능력을 유지하고 있을 가능성이 크다고 결론짓되, 실제 사용 사례는 없고 대규모 생물무기 체계가 있다는 평가는 일반적이지 않다는 점도 함께 밝힙니다."]]], "key": ["810부대가 운영하는 농장, 양어장, 연어 양식장, 생물기술연구원을 다룬다.", "군이 외화벌이와 지도층 자금 조달에 관여하는 사례로 본다.", "생물기술연구원은 2013년경 약 40,000㎡로 확장됐다.", "이중용도 시설로서 잠재적 생물무기 능력을 우려한다."]},
+{"id": "decade-next", "cat": "etc", "date": "2022-02-24", "en": "Kim Jong-un's First Decade in Power - The Next Decade", "ko": "김정은 집권 10년: 다음 10년", "path": "/2022/02/kim-jong-uns-first-decade-in-power-next.html", "sections": [["내용", ["김정은 집권 첫 10년을 정리한 연재의 마지막 글로, 앞으로의 10년을 전망합니다. 경제, 무기 개발, 제재와 중국, 인권과 정보 통제, 후계 구도를 다룹니다. 위성사진 분석보다 정세 전망에 가까운 글입니다."]], ["주요 사실", ["2022년 1월 17일 중국발 열차가 2년 가까운 국경 폐쇄 끝에 들어갔고, 그 전까지 교역은 약 80% 줄었습니다. 신의주와 남포항에 소독 시설이 설치됐습니다.", "탈북민 입국자는 2011년 2,706명, 2018년 1,137명, 2021년 63명으로 급감했습니다. 코로나19 이후 국경에 이중 철조망과 감시초소가 늘었습니다.", "2021년 제8차 당대회에서 개량형 ICBM, 극초음속 활공체, 전술핵 등의 개발 목표가 제시됐습니다.", "정치범수용소 수감자는 20만 명 가까이로 추정됩니다."]], ["필자의 전망", ["봉쇄에 따른 식량난과 시장 위축이 가장 급한 문제이고 민심 이반으로 이어질 위험이 있다고 봅니다.", "제재는 실패했다고 평가하며, 중국이 북한의 붕괴를 원하지 않는 한 효과는 제한적일 것이라고 봅니다.", "비핵화보다 군비 통제와 제재 완화를 맞바꾸는 방식이 현실적이라고 주장하지만 실현은 어렵다고 봅니다.", "앞으로의 10년도 지난 70여 년의 기본 틀이 이어질 것이라고 결론짓습니다."]]], "key": ["김정은 집권 10년 연재의 마지막 편으로 다음 10년을 전망한다.", "봉쇄로 교역이 약 80% 줄었고 탈북민 입국은 2021년 63명으로 급감했다.", "제재는 중국 변수 때문에 효과가 제한적이라고 본다.", "체제의 기본 틀은 유지될 것으로 전망한다."]},
+{"id": "decade-building", "cat": "econ", "date": "2022-02-01", "en": "Kim Jong-un's First Decade in Power - Building Paradise", "ko": "김정은 집권 10년: 낙원 건설", "path": "/2022/02/kim-jong-uns-first-decade-in-power.html", "sections": [["내용", ["김정은 집권 10년 동안의 대규모 건설 사업을 분야별로 정리한 연재 글입니다. 관광, 수해 복구와 조림, 전력, 평양 주택, 지방 개발, 농업과 간척, 교통을 다룹니다."]], ["분야별 주요 사실", ["관광: 2020년까지 외국인 200만 명 유치가 목표였지만 2019년 실제 방문객은 25만~35만 명으로 추정됩니다. 마식령 스키장은 2013년 개장했고, 원산 관광지구는 2018년 착공 뒤 지연됐으며, 삼지연은 2018~2020년 재건됐습니다.", "조림: 산림복구 10개년 계획이 2015~2024년에 진행됩니다. 1990~2010년 사이 산림의 약 30%가 줄었습니다.", "전력: 강동 화력발전소는 2014년 중단됐다가 2019~2020년 일부 재개됐습니다. 청천강 수계의 계단식 발전소는 12개 중 11개가 김정은 집권기에 지어졌습니다. 태양광은 전체 에너지의 1% 미만이지만 가구의 55% 이상이 어떤 형태로든 씁니다.", "평양: 2025년까지 6만 6천 세대 건설이 계획됐습니다.", "농업: 장기 간척 목표는 3,000㎢이고 서해안 등에서 여러 사업이 진행 중입니다.", "교통: 철도 약 7,435km, 도로 약 25,554km이며 포장도로는 3% 미만입니다. 신압록강대교는 2011년 착공했지만 2022년 초까지 개통되지 않았습니다."]], ["필자의 분석과 결론", ["건설이 전국으로 퍼졌고 주택과 편의시설에서 일정한 개선이 있었다고 인정합니다.", "그러나 많은 사업이 목표에 크게 못 미치거나 지연됐고, 전력·수도 같은 기반 시설은 여전히 부족하다고 지적합니다.", "일부 사업은 선전 효과에 치우쳐 더 급한 전력망과 수질 개선 투자가 밀린다고 봅니다.", "국제적 고립이 이어지는 한 경제 전반에 실질적 효과를 내기 어렵다고 결론짓습니다."]]], "key": ["김정은 집권 10년의 건설 사업을 분야별로 정리했다.", "관광 목표 200만 명에 실제는 25만~35만 명 수준이었다.", "주택·편의시설은 개선됐지만 전력·수도 기반은 여전히 부족하다.", "고립이 이어지는 한 경제적 효과는 제한적이라고 본다."]},
+{"id": "decade-health-nation", "cat": "soc", "date": "2022-01-18", "en": "Kim Jong-un's First Decade in Power - Health of the Nation", "ko": "김정은 집권 10년: 국민의 건강", "path": "/2022/01/kim-jong-uns-first-decade-in-power_18.html", "sections": [["내용", ["김정은 집권 10년 연재 가운데 주민 건강을 다룬 편입니다. 보건의료 체계의 구조적 문제, 주요 질병과 지표, 제재와 코로나19 봉쇄의 영향을 살핍니다. 통계 중심의 글입니다."]], ["주요 수치", ["의사는 인구 1만 명당 약 37명으로 적지 않지만 주사기, 항생제, 마취제 같은 기본 물자가 부족합니다.", "인구의 42%가 영양 부족 상태이고 결핵 환자는 약 13만 5천 명으로 추정됩니다.", "남성 흡연율은 2008년 59%에서 2019년 46.1%로 낮아졌지만 세계 평균보다 높습니다.", "영아 사망률은 2000년 1,000명당 55명에서 2020년 20명으로 낮아졌습니다.", "코로나19로 2020년 1월 국경을 닫았고 2021년 3월 외국인 구호 인력이 모두 떠났으며, 국제사회의 백신 공급 제안을 받지 않았습니다.", "평양종합병원은 2020년 10월 완공 예정이었으나 글을 쓴 시점까지 문을 열지 않았습니다."]], ["필자의 분석과 결론", ["보건 개선을 내세웠지만 실질적 성과는 작다고 평가합니다.", "의료 자원이 평양과 특권층 병원에 몰리고, 약품은 암시장이나 군으로 빠지며, 전력과 장비 부족이 이어진다고 지적합니다.", "주민의 의료 선택지는 몇 년 전보다 줄었고 가까운 시일 안에 나아지기 어렵다고 결론짓습니다."]]], "key": ["김정은 집권기 주민 보건 실태를 통계로 정리했다.", "인구의 42%가 영양 부족, 결핵 환자는 약 13만 5천 명으로 추정된다.", "영아 사망률 등 일부 지표는 개선됐다.", "자원 편중과 봉쇄로 의료 접근성은 오히려 나빠졌다고 본다."]},
+{"id": "decade-health-man", "cat": "etc", "date": "2022-01-15", "en": "Kim Jong-un's First Decade in Power - Health of the Man", "ko": "김정은 집권 10년: 김정은의 건강", "path": "/2022/01/kim-jong-uns-first-decade-in-power.html", "sections": [["내용", ["김정은 집권 10년 연재 가운데 김정은 개인의 건강을 다룬 편입니다. 공개 자료와 보도를 바탕으로 한 글입니다."]], ["주요 사실", ["김일성과 김정일 모두 심장 질환으로 사망해 가족력이 있는 것으로 봅니다.", "체중은 2011년 약 90kg에서 2015년 최대 130kg으로 추정됩니다. 2021년 9월 이후 10~20kg 감량이 보도됐지만 여전히 비만 범위입니다.", "2014년 약 40일간 공개 활동이 없다가 지팡이를 짚고 복귀했습니다. 원인은 확정할 수 없다고 필자는 선을 긋습니다.", "2020년 4월 15일 태양절 참배에 처음 불참하면서 사망설까지 퍼졌으나 5월 1일 공개 석상에 복귀했습니다."]], ["필자의 분석과 결론", ["가족력, 식습관, 흡연, 음주를 고려하면 건강이 취약하다고 봅니다.", "2020년 소동은 검증이 부족한 선정적 보도의 문제를 보여준다고 지적합니다.", "확정된 성인 후계자가 없어 그의 건강은 체제 안정의 중요한 변수라고 봅니다."]]], "key": ["김정은 개인의 건강을 공개 자료로 정리한 글이다.", "체중은 2015년 최대 130kg으로 추정되고 2021년 감량이 보도됐다.", "2014년과 2020년 장기 잠적 때 건강 이상설이 돌았다.", "후계 공백 때문에 건강이 체제 안정의 변수라고 본다."]},
+{"id": "accessdprk-2021", "cat": "etc", "date": "2022-01-03", "en": "AccessDPRK in 2021", "ko": "2021년의 AccessDPRK", "path": "/2022/01/accessdprk-in-2021.html", "sections": [["내용", ["블로그의 2021년 활동을 돌아보고 2022년 계획을 밝힌 운영 글입니다. 분석 글은 아닙니다."]], ["주요 사실", ["2012년 12월에 시작한 전국 지도 작업의 3단계 지도를 2021년에 냈습니다. 작업 시간은 약 7,000시간이고 무료판에 약 6만 1천 곳, 유료판에 3,400곳이 더 들어 있습니다.", "2021년에 글 21편을 썼고 누적 글은 142편입니다. 김정은 집권 10년을 다루는 12편 연재 중 8편을 냈습니다.", "2022년에는 유역 지도와 DMZ 참호 지도를 완성할 계획이라고 밝혔습니다.", "책을 쓰고 있어 블로그 게시 빈도가 줄 수 있다고 알립니다."]]], "key": ["블로그의 2021년 활동 보고와 2022년 계획이다.", "전국 지도 3단계를 냈고 약 6만 4천 곳이 담겼다.", "2021년에 글 21편을 썼다.", "책 집필로 게시 빈도가 줄 수 있다고 밝혔다."]}
+];
+
+const sat = (lat, lng, z) => `https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lng}&zoom=${z}&basemap=satellite`;
+const find = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+const MAPS = {
+  "burial": { note:"원문에 좌표가 없는 글입니다. 글에 나온 시·군 이름으로 검색하는 링크입니다. 묘지의 정확한 지점은 아닙니다. 지도에서 위성 보기로 바꿔 보세요.", links:[["금야", find("Kumya, North Korea")], ["함주", find("Hamju, North Korea")], ["문천", find("Munchon, North Korea")], ["송림", find("Songnim, North Korea")], ["봉산", find("Pongsan, North Hwanghae, North Korea")], ["재령", find("Chaeryong, North Korea")]] },
+  "kwangtanchon": { note:"원문에 좌표가 없는 글이라 대략적인 위치입니다. 황해남도 태탄 서쪽 대동만 일대를 넓게 잡았습니다.", links:[["태탄 서쪽 대동만 일대 (위성)", sat(38.05,125.2,11)], ["태탄 검색", find("Taetan, North Korea")]] },
+  "kimchaek": { note:"원문에 좌표가 없는 글이라 대략적인 위치입니다. 청진시 내 제철소 일대입니다.", links:[["청진 김책제철소 일대 (위성)", sat(41.765,129.75,13)], ["이름으로 검색", find("Kim Chaek Iron and Steel Complex, Chongjin")]] }
+};
+
+/* 원문 본문에 나온 좌표: 해당 시설이 언급되는 줄 옆에 붙인다. [줄의 시작 문구, [[라벨, 링크]...]] */
+/* 점: [줄 옆 라벨, 미니맵 이름, 위도, 경도] */
+const INLINE = {
+  "secret-city": [
+    ["해군사령부:", [["지도", "해군사령부", 39.190109,125.819614]]],
+    ["림원저수지", [["옛 합장 별장 터", "옛 합장 별장 터", 39.255694,125.797615]]],
+    ["승마장:", [["지도", "승마 시설", 39.214684,125.835387]]],
+    ["화성-11라형 TEL 공장:", [["옛 감옥 부지", "옛 감옥 부지(구공장)", 39.221627,125.849484], ["신공장", "TEL 신공장 단지", 39.226460,125.834949]]],
+    ["군사학교 추정 시설:", [["학교", "군사학교 추정 시설", 39.244390,125.830239], ["사격장", "군사학교 사격장", 39.245652,125.840589]]],
+    ["훈련기지:", [["지도", "훈련기지", 39.223113,125.817883]]]
+  ],
+  "nungwol": [
+    ["강원도 동해안", [["미사일 시설", "능월리 미사일 시설", 38.824053,127.952862], ["능월리 마을", "능월리 마을 중심", 38.819997,127.969462]]]
+  ],
+  "yongdeok": [[null, [["", "용덕동 지하 시설", 40.030719, 125.307414], ["", "용덕동 세 번째 격리 시설", 39.993325, 125.341502]]]],
+  "paraglider": [[null, [["", "A 지점 이륙지(순안)", 39.188701, 125.75928], ["", "A 지점 연결 건물 단지", 39.183573, 125.76152], ["", "B 지점 이륙지(체퐁 저수지 남쪽)", 39.087029, 125.439573], ["", "B 지점 착륙장", 39.089528, 125.443737]]]],
+  "tongrim": [[null, [["", "통림 교화소 제2호", 39.877265, 124.727696]]]],
+  "palace-highway": [[null, [["", "오봉리 지도자 전용 열차역", 40.305346, 125.205669]]]],
+  "lost-villages": [[null, [["", "사시리 옛 마을", 38.006801, 126.785957], ["", "폭탄 구덩이가 늘어선 언덕 사면", 38.043244, 126.831477], ["", "통장리 옛 읍(남측)", 37.900293, 126.689618]]]],
+  "prison-camps": [[null, [["", "온성 구류장", 42.959895, 129.986655], ["", "함흥 교화소 9호", 39.957716, 127.563103], ["", "순천 교화소", 39.435983, 125.795632], ["", "정치범수용소 14호(개천)", 39.569063, 126.058896], ["", "정치범수용소 16호(화성)", 41.267932, 129.394091], ["", "정치범수용소 18호(북창)", 39.562888, 126.077457], ["", "정치범수용소 25호(청진)", 41.83362, 129.726124]]]],
+  "sunchon-camp": [[null, [["", "순천 교화소", 39.436033, 125.795551], ["", "서쪽 1.3km의 다른 광산 입구", 39.442718, 125.781264]]]],
+  "fuel": [[null, [["", "평양–개성 고속도로 변 주유소", 38.973769, 125.719252], ["", "남포 핵심 저유소", 38.720407, 125.366678], ["", "대동 석유 저장시설", 39.094303, 125.615255], ["", "평양 중앙 석유 저장단지", 39.08289, 125.707182], ["", "구음리 저장시설", 38.898954, 127.908719]]]],
+  "smuggling": [[null, [["","혜산 모래톱의 첫 임시 도하 지점",41.411114,128.186804],["","풍양 도하 지점",41.431189,127.885265],["","바지선 횡단 지점(김형직군 하류)",41.519380,127.221360],["","철책 출입문 밀수 지점",41.393617,128.051521]]]],
+  "markets": [[null, [["","사리원 2번 시장",38.510007,125.766451],["","사리원 4번 시장",38.508158,125.742289],["","평양 하당 2·3번 시장",39.054520,125.721985],["","폐쇄 시장 (Hasan)",39.430997,126.021379],["","폐쇄 시장 (남포 와우도)",38.723984,125.348461],["","폐쇄 시장 (Tokryong 2번)",40.219230,124.694337],["","폐쇄 시장 (Yomjon)",37.766101,126.127783]]]],
+  "kangdong-power": [[null, [["","강동 발전소 부지",39.002934,126.159251]]]],
+  "covid-isolation": [[null, [["","장풍 격리 시설",38.093365,126.678362],["","청진 격리 시설",41.844432,129.724593],["","청남 격리 시설",39.494703,125.450490],["","김형권군 격리 시설",40.825335,128.133432],["","김형직군 격리 시설",41.499954,127.277062],["","곡산 격리 시설",38.795817,126.688550],["","어랑 격리 시설",41.441129,129.675561],["","삼수 격리 시설(철거)",41.285784,128.028118]]]],
+  "border-fence": [[null, [["","중강 부근 2차 울타리",41.788063,126.933754],["","만포 인근 마을(철거 지점)",41.094134,126.172053],["","무산 인근 마을(철거 지점)",42.139535,129.099791]]]],
+  "bunker-busting": [[null, [["","금창리 의심 시설",40.118822,125.141325],["","하갑 지하 시설",40.081639,126.189731],["","용덕동 단지",40.004721,125.339239]]]],
+  "landfills": [[null, [["","평양 강변 매립장",39.070254,125.701713]]]],
+  "blue-house": [[null, [["","124부대 본부가 있던 곳(연산)",38.872594,126.255392],["","2016년 청와대 모형",38.928852,125.924206],["","상원 청와대 모형",38.899689,125.943280]]]],
+  "air-defense": [[null, [["","산 정상의 SAM 포대",38.988250,125.583587],["","금대리 SAM 포대",38.937404,125.628269],["","철거된 대동강 대공포 진지",39.136522,125.966291]]]],
+  "mout": [[null, [["","운산 훈련장",40.014045,125.885854],["","평양 인근 훈련장 (Soe-gol)",39.080629,126.092776],["","평양 인근 훈련장 (Pakkoryong)",38.967371,126.105667],["","평산 훈련장",38.400285,126.370334],["","계룡대 4분의 1 모형",39.849323,125.681858],["","청와대 모형(2016년)",38.928852,125.924206],["","청와대 모형 지휘 관측 시설",38.947974,125.915933],["","해주 인근 훈련 구조물",38.134321,125.751458],["","계남 훈련 시설",38.207401,125.604108],["","창도 훈련 구역",38.641828,127.753018],["","비파곶 남쪽 추정 시설",38.553567,124.994947],["","평양 북동부 구조물 4채",39.148852,125.851172],["","곡산 비행장 북쪽 시설",38.723600,126.693819],["","곡산 비행장 남쪽 시설",38.709796,126.670334]]]],
+  "kaesong": [[null, [["","개성 평탄화 부지",37.986871,126.607192]]]],
+  "detention": [[null, [["", "혜산 시설", 41.385223, 128.199295], ["", "운산 시설(가장 큰 단지)", 40.112068, 125.922696], ["", "비교용 곡물 시설(대상 아님)", 38.320893, 126.139527]]]],
+  "mining": [[null, [["", "평산 우라늄 광산·정련 공장", 38.324572, 126.436747], ["", "흑연 광산 (Jongchon)", 37.919033, 126.113789], ["", "혜산 구리 광산", 41.3644, 128.1588], ["", "티타늄 광산", 38.964453, 125.361881], ["", "금 광산 지대", 38.829856, 126.447181], ["", "홀동 광산 단지", 38.869133, 126.458669], ["", "금 광산 (Namjong)", 38.80485, 126.363333], ["", "철광산(서해안)", 38.589331, 125.146242], ["", "만년 광산(텅스텐)", 38.927303, 126.963311], ["", "만덕 광산(텅스텐·철)", 40.615522, 128.562614], ["", "3월5일청년광산(몰리브덴)", 41.705547, 126.819719]]]],
+  "aaa-guns": [[null, [["", "원산의 새 SAM 포대", 39.121169, 127.73785], ["", "해주 인근의 새 SAM 포대", 38.091331, 125.450606]]]],
+  "archeology": [[null, [["", "안국사", 39.300556, 125.826389], ["", "세포 동쪽의 산성 유적", 38.648447, 127.482925], ["", "풍계리 인근 산성 유적", 41.147842, 129.213781]]]],
+  "tunnels": [[null, [["", "량강도 국경 인근 터널", 41.959508, 128.693647], ["", "평양 북부 터널", 39.194122, 125.753825], ["", "온성 터널", 42.913158, 129.944139], ["", "‘비밀 도로’ 터널", 39.867417, 126.374883], ["", "‘비밀 도로’ 터널 추정 출구", 39.871697, 126.3812]]]],
+  "underground": [[null, [["", "강계 무기 공장", 40.957978, 126.606319], ["", "방현 항공기 공장", 39.885144, 125.232367], ["", "함흥 북쪽 기계 공장 (Tonghungsan)", 39.953325, 127.546764], ["", "같은 공장의 지하 보조 입구", 39.962586, 127.537003], ["", "곡산 공군기지", 38.676358, 126.594636], ["", "누천 공군기지", 38.231136, 126.128769], ["", "온천 공군기지", 38.887033, 125.274831], ["", "북창 공군기지", 39.512389, 125.957989], ["", "태탄 공군기지", 38.117694, 125.222769], ["", "강다리 공군기지", 39.096883, 127.414353], ["", "하갑 지하 시설", 40.081731, 126.18965], ["", "평양 북쪽 지하 시설 주 입구 (Sonjesan)", 39.313042, 125.926039], ["", "같은 시설 후면 입구", 39.309867, 125.930686], ["", "같은 시설 인근 신규 시설", 39.304122, 125.927961], ["", "대동강 지역 지하 시설", 39.173631, 125.945444], ["", "벙커 (Kyongje-dong)", 38.576794, 125.935597], ["", "함흥 폐쇄 지하 시설", 39.997297, 127.714469], ["", "강동 인근 지도부용 도로 터널", 39.164119, 125.990828], ["", "지도부 전용 열차역 (Obong-ri)", 40.305036, 125.2052]]]],
+  "unit810": [[null, [["", "신창 양어장", 39.433883, 126.142233], ["", "해상 연어 양식장", 42.110443, 130.16609], ["", "평양생물기술연구원", 38.969327, 125.692718]]]],
+  "frontier-farming": [[null, [["", "국경 철책 세부 모습", 42.967323, 129.99922], ["", "검문소 사례 1", 42.540183, 130.443553], ["", "검문소 사례 2", 42.544376, 130.477298], ["", "철책 안쪽의 소토지 사례", 40.622524, 125.280157]]]],
+  "onpho-tanchon": [[null, [["", "온포 휴양소·온천", 41.656463, 129.526877], ["", "단천 수력발전소", 40.787244, 128.444679]]]],
+  "building-bomb": [[null, [["", "김일성종합대학 원자력 관련 학부", 39.059259, 125.767729], ["", "국방 관련 대학 물리학부", 39.169623, 125.776838], ["", "평산 우라늄 광산", 38.323984, 126.436512], ["", "박천 우라늄 시험 공장", 39.710533, 125.568319], ["", "강선 의심 시설", 38.957195, 125.612159], ["", "영변 핵과학연구센터", 39.796977, 125.75511], ["", "영변 방사화학실험실", 39.781174, 125.753286], ["", "영변 핵연료 제조 시설", 39.770255, 125.749224], ["", "용덕동 단지", 40.00432, 125.339377], ["", "풍계리 핵실험장", 41.279084, 129.087133]]]],
+  "underground-pyongyang": [[null, [["", "설비 단지의 터널", 39.016557, 125.743544], ["", "당 청사 지구 내 연구소 건물", 39.016134, 125.74189], ["", "북쪽 군 구역의 지하 통로 구조물", 39.062677, 125.740196]]]],
+  "airports": [[null, [["", "신천 관저 활주로(승마장으로 전환)", 38.350777, 125.535155], ["", "원산 관저 활주로(승마장으로 전환)", 39.18409, 127.397012], ["", "묘향산 관저 활주로(철거)", 40.028515, 126.193115], ["", "평양 요인용 헬기장(철거 중)", 39.049587, 125.805278], ["", "경성 비행장(온실농장으로 전환)", 41.558215, 129.629752], ["", "연포 비행장(온실농장으로 전환)", 39.790289, 127.535685], ["", "경성 공군 훈련학교", 41.57778, 129.634636], ["", "의주 소독 시설(옛 비행장)", 40.152699, 124.499932], ["", "강동 비행장(철거)", 39.158318, 126.039708]]]],
+  "golf": [[null, [["", "대동강 동쪽 별장 골프장", 39.107805, 125.997879], ["", "평양골프장", 38.897281, 125.437426], ["", "금강산 골프장", 38.712675, 128.213664], ["", "옛 양각도 골프장", 38.997397, 125.750226]]]],
+  "huichon": [[null, [["", "공장으로 가는 도로 터널", 40.198067, 126.278119], ["", "희천 전기제품 공장", 40.202665, 126.278621], ["", "아파트 기초 부지", 40.208419, 126.281558], ["", "희천 지하 시설", 40.188214, 126.275511], ["", "희천 격리 시설", 40.20131, 126.281072], ["", "재건된 학교와 주택", 40.20553, 126.244176], ["", "하갑 지하 시설", 40.081244, 126.188535]]]],
+  "coastline": [[null, [["", "비단섬 일대 간척지", 39.828238, 124.231714], ["", "대계도 간척지", 39.796157, 124.487555], ["", "홍건도 일대 간척 사업", 39.651977, 124.860447], ["", "곽산 일대 간척 사업", 39.556794, 125.112628], ["", "소규모 하천 간척", 39.440982, 125.374683], ["", "서해안 염전", 39.351779, 125.413742], ["", "남포 북쪽 간척 사업", 38.944434, 125.185589], ["", "남포 남쪽 간척 사업", 38.759244, 125.172644], ["", "대동강 하구 저수지", 38.685108, 125.29741], ["", "강령만", 37.864756, 125.456633], ["", "룡매 간척 사업", 37.858348, 125.879742], ["", "연안 염전", 37.758135, 126.120169], ["", "라선 계획 간척지", 42.239161, 130.303417], ["", "선봉 간척지", 42.334866, 130.37291], ["", "단천항 확장", 40.416884, 128.918915], ["", "차호 잠수함 기지", 40.202812, 128.654004], ["", "옛 경수로(KEDO) 부지", 40.098358, 128.339233], ["", "원산만 습지", 39.409847, 127.442985]]]],
+  "bunker": [
+    ["강원도 금강산 북서쪽", [["벙커 단지", "벙커 단지", 38.696186,127.846879]]],
+    ["인근 계곡에 아파트 7동", [["기초 부지", "아파트 7동 기초 부지", 38.695107,127.841137]]]
+  ]
+};
+/* 원문에 좌표가 없는 글: 지명으로 잡은 추정 위치 [이름, 위도, 경도] */
+const EST = {
+  "burial": [["평양 사동구역 (추정·구역 중심)", 39.00, 125.83], ["증산 (추정·읍 중심)", 39.10, 125.37], ["송림 (추정·시 중심)", 38.75, 125.63],
+             ["봉산 (추정·읍 중심)", 38.52, 125.93], ["재령 (추정·읍 중심)", 38.40, 125.62], ["문천 (추정·시 중심)", 39.26, 127.36],
+             ["금야 (추정·읍 중심)", 39.54, 127.24], ["함주 (추정·읍 중심)", 39.88, 127.42]],
+  "kwangtanchon": [["광탄천 하구·대동만 일대 (추정)", 38.08, 125.15]],
+  "kimchaek": [["청진 김책제철소 일대 (추정)", 41.765, 129.74]]
+};
+const PIN = {"secret-city":{"5":[0],"6":[1],"7":[2],"8":[3,4],"9":[5,6],"10":[7]},"nungwol":{"1":[0],"0":[1]},"burial":{"4":[0],"5":[1],"6":[2],"7":[3],"8":[4],"10":[5],"11":[6,7]},"bunker":{"1":[0],"6":[1]},"kwangtanchon":{"0":[0]},"kimchaek":{"0":[0]},"smuggling":{"2":[0],"3":[2],"4":[3]},"markets":{"4":[0,1,2],"5":[3,4,5,6]},"kangdong-power":{"0":[0]},"covid-isolation":{"4":[0],"1":[1,2,3,4,5,6],"5":[7]},"border-fence":{"3":[0],"4":[1,2]},"bunker-busting":{"3":[0],"8":[1],"4":[2]},"landfills":{"1":[0]},"blue-house":{"1":[0],"2":[1],"7":[2]},"air-defense":{"3":[0,1],"5":[2]},"mout":{"3":[0],"4":[1,2],"5":[3],"6":[4],"1":[5,6],"7":[7,8,9,10,11,12,13]},"kaesong":{"0":[0]},"frontier-farming":{"1":[0],"0":[1,2,3]},"onpho-tanchon":{"0":[0,1]},"building-bomb":{"1":[2],"2":[3],"3":[5,6,7],"4":[8],"5":[9]},"underground-pyongyang":{"5":[0],"0":[1,2]},"airports":{"1":[0,1,2],"2":[3],"3":[4,5,6],"4":[7],"5":[8]},"golf":{"1":[0],"2":[1],"3":[2],"0":[3]},"huichon":{"1":[0,1],"2":[2],"3":[3],"4":[4],"5":[5],"6":[6]},"coastline":{"3":[0],"4":[1],"5":[2],"6":[6,7],"0":[12,13,14,17]},"detention":{"0":[0],"4":[1],"7":[2]},"mining":{"0":[0,4,5,6,8,9,10],"1":[1],"4":[2],"2":[3],"3":[7]},"aaa-guns":{"4":[0,1]},"archeology":{"6":[0],"0":[1,2]},"tunnels":{"1":[0],"2":[1],"3":[2],"4":[3,4]},"underground":{"2":[0],"3":[1],"4":[2,3],"1":[4,5,7,8,17,18],"5":[6,9],"6":[10],"7":[11,12,13],"8":[16]},"unit810":{"2":[0],"3":[1],"4":[2]},"yongdeok":{"5":[0],"7":[1]},"paraglider":{"1":[0,2],"2":[0,1],"3":[2,3]},"tongrim":{"0":[0]},"palace-highway":{"1":[0]},"lost-villages":{"1":[0,2],"4":[1]},"prison-camps":{"1":[3,4,5,6],"3":[0],"4":[1],"5":[2]},"sunchon-camp":{"0":[0],"2":[1]},"fuel":{"0":[1,2,3,4],"1":[0]}};
+const ptsOne = id => (INLINE[id] || []).flatMap(([k, ps]) => ps).concat((EST[id] || []).map(e => [null, e[0], e[1], e[2], true]));
+const ptsOf = id => id === "all" ? POSTS.flatMap(p => ptsOne(p.id).filter(x => !x[4]).map(x => [null, x[1] + " · " + p.ko, x[2], x[3]])) : ptsOne(id);
+let sel = null, prev = null;
+let lastI = -1, lastT = 0, flyT = null;
+function unpick() { clearTimeout(flyT); sel = null; prev = null; renderMap(); }
+function tap(i) {
+  const now = Date.now();
+  if (i === lastI && now - lastT < 450) { lastI = -1; unpick(); }
+  else { lastI = i; lastT = now; pick(i); }
+}
+/* prev = 출발, sel = 도착 (하나만 골랐을 때는 sel이 출발 칸에 표시됨) */
+function choose(i) {
+  if (sel == null) sel = i;
+  else if (prev == null) { if (i !== sel) { prev = sel; sel = i; } }
+  else if (i !== prev) sel = i;
+}
+function act(a) {
+  if (a === "swap" && prev != null) [prev, sel] = [sel, prev];
+  if (a === "clrA") { if (prev != null) prev = null; else sel = null; }
+  if (a === "clrB" && prev != null) { sel = prev; prev = null; }
+  renderMap();
+}
+function distKm(a, b) {
+  const r = Math.PI / 180, dLat = (b[2] - a[2]) * r, dLng = (b[3] - a[3]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[2] * r) * Math.cos(b[2] * r) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+function distHtml(pts) {
+  const A = prev != null ? prev : sel, B = prev != null ? sel : null;
+  const slot = (k, idx, ph, clr) => `<div class="slot"><span class="mk ${k}"></span><span class="nm${idx == null ? " ph" : ""}">${idx == null ? ph : (idx + 1) + ". " + esc(pts[idx][1])}</span>${idx == null ? "" : `<button type="button" data-act="${clr}" title="지우기">✕</button>`}</div>`;
+  let out = `<div class="route"><div class="slots">${slot("a", A, "출발 지점을 누르세요", "clrA")}${slot("b", B, "도착 지점을 누르세요", "clrB")}</div><button type="button" class="swap" data-act="swap" title="출발·도착 바꾸기"${B == null ? " disabled" : ""}>⇅</button></div>`;
+  if (A != null && B != null) {
+    const d = distKm(pts[A], pts[B]), approx = pts[A][4] || pts[B][4];
+    out += `<div class="selbox">직선거리 <b>${approx ? "약 " + Math.round(d) + "km (추정 위치 기준)" : d < 1 ? Math.round(d * 1000) + "m" : d.toFixed(2) + "km"}</b></div>`;
+  }
+  return out + `<p class="note">도착을 고른 뒤 다른 지점을 누르면 도착만 바뀝니다. 같은 지점을 더블클릭하면 전부 지워집니다.</p>`;
+}
+const STANDALONE = false;
+const pinBtn = (all, k) => `<button type="button" class="pin" data-i="${k}">📍${k + 1} ${esc(all[k][0] || all[k][1])}</button>`;
+const pins = (id, fi) => {
+  const ks = (PIN[id] || {})[fi];
+  if (!ks) return "";
+  const all = ptsOf(id);
+  return " " + ks.map(k => pinBtn(all, k)).join(" ");
+};
+const pinRest = id => {
+  const all = ptsOf(id), used = new Set(Object.values(PIN[id] || {}).flat());
+  const rest = all.map((_, i) => i).filter(i => !used.has(i));
+  return rest.length ? `<p class="pinrow"><b>이 글의 다른 지점</b> ${rest.map(i => pinBtn(all, i)).join(" ")}</p>` : "";
+};
+function renderMapSvg() {
+  const box = document.getElementById("map"), pts = ptsOf(current);
+  if (!pts.length) { box.innerHTML = ""; return; }
+  const lats = pts.map(p => p[2]), lngs = pts.map(p => p[3]);
+  const lat0 = (Math.min(...lats) + Math.max(...lats)) / 2, c = Math.cos(lat0 * Math.PI / 180);
+  const xs = lngs.map(g => (g - Math.min(...lngs)) * c), ys = lats.map(t => Math.max(...lats) - t);
+  const span = Math.max(Math.max(...xs), Math.max(...ys), 0.004);
+  const S = 260, pad = 26, k = (S - pad * 2) / span;
+  const ox = pad + (S - pad * 2 - Math.max(...xs) * k) / 2, oy = pad + (S - pad * 2 - Math.max(...ys) * k) / 2;
+  const kmPx = k / 111.32;
+  const bar = [5, 2, 1, 0.5, 0.2, 0.1].find(b => b * kmPx <= 90) || 0.1;
+  const px = i => [ox + xs[i] * k, oy + ys[i] * k];
+  const link = (sel != null && prev != null && prev !== sel && pts[prev]) ? `<path class="link" d="M${px(prev)[0].toFixed(1)} ${px(prev)[1].toFixed(1)} L${px(sel)[0].toFixed(1)} ${px(sel)[1].toFixed(1)}"/>` : "";
+  const dots = pts.map((p, i) => {
+    const x = ox + xs[i] * k, y = oy + ys[i] * k, on = sel === i;
+    return `<g class="dot${on ? " on" : ""}${prev === i ? " from" : ""}" data-i="${i}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${i + 1}</text></g>`;
+  }).join("");
+  const s = sel == null ? null : pts[sel];
+  box.innerHTML =
+    `<div class="maphead">미니맵 <span>시설 간 상대 위치 (위가 북쪽)</span></div>` +
+    `<svg viewBox="0 0 ${S} ${S}" role="img" aria-label="시설 위치 미니맵">` +
+    `<text class="nlab" x="${S - 14}" y="18" text-anchor="middle">N</text><path class="narrow" d="M${S - 14} 22 v16 m-4 -11 l4 -5 l4 5"/>` +
+    `<path class="bar" d="M12 ${S - 10} h${(bar * kmPx).toFixed(1)}"/><text class="nlab" x="12" y="${S - 15}">${bar < 1 ? bar * 1000 + "m" : bar + "km"}</text>` +
+    link + dots + `</svg>` +
+    (STANDALONE ? (m => `<iframe class="gmap" title="구글 위성 지도" loading="lazy" src="https://maps.google.com/maps?q=${m[2]},${m[3]}&t=k&z=16&output=embed"></iframe>`)(s || pts[0]) : "") +
+    `<ol>${pts.map((p, i) => `<li><button type="button" data-i="${i}" class="${sel === i ? "on" : ""}">${i + 1}. ${esc(p[1])}</button></li>`).join("")}</ol>` +
+    (s ? `<div class="selbox"><b>${esc(s[1])}</b><br>${s[2].toFixed(6)}°, ${s[3].toFixed(6)}°<br><a href="${sat(s[2], s[3], 16)}" target="_blank" rel="noopener">구글 위성 지도로 열기 ↗</a></div>`
+       : `<p class="note">번호나 본문의 📍를 누르면 위치가 표시됩니다.</p>`) + distHtml(pts);
+}
+let lmap = null, lmarkers = [], lline = null;
+const numIcon = (i, on, est, from) => L.divIcon({ className:"", html:`<div class="num${est ? " est" : ""}${on ? " on" : ""}${from ? " from" : ""}">${i + 1}</div>`, iconSize:[24,24], iconAnchor:[12,12] });
+function fitAll() {
+  const pts = ptsOf(current);
+  if (lmap && pts.length) lmap.fitBounds(L.latLngBounds(pts.map(p => [p[2], p[3]])), { padding:[36,36], maxZoom: pts.some(p => !p[4]) ? 16 : 12 });
+}
+function renderMap() {
+  const box = document.getElementById("map"), pts = ptsOf(current);
+  if (!pts.length) { if (lmap) { lmap.remove(); lmap = null; } box.dataset.post = ""; box.innerHTML = ""; return; }
+  if (!window.L) return renderMapSvg();
+  if (box.dataset.post !== current) {
+    if (lmap) { lmap.remove(); lmap = null; }
+    lline = null;
+    box.dataset.post = current;
+    box.innerHTML = `<div class="maphead">지도 <span>위성사진 위 시설 위치</span><button type="button" id="fit">전체 보기</button></div><div id="lmap"></div><p class="note" id="clickinfo">지도의 아무 곳이나 누르면 그 지점의 좌표가 여기에 나옵니다.</p>` +
+      (pts.some(p => p[4]) ? `<p class="note">주황 점선 마커는 원문에 좌표가 없어 지명으로 잡은 추정 위치입니다. 실제 지점과 수 km 차이가 날 수 있습니다.</p>` : "") +
+      `<ol id="leg"></ol><div id="selinfo"></div>`;
+    lmap = L.map("lmap");
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom:18, attribution:"위성사진 © Esri 및 제공처" }).addTo(lmap);
+    L.control.scale({ imperial:false }).addTo(lmap);
+    lmarkers = pts.map((p, i) => L.marker([p[2], p[3]], { icon:numIcon(i, false, p[4]) }).bindTooltip(p[1]).addTo(lmap).on("click", () => tap(i)));
+    lmap.on("click", e => { document.getElementById("clickinfo").textContent = `누른 지점 좌표: ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`; });
+    fitAll();
+    document.getElementById("fit").onclick = () => { sel = null; prev = null; renderMap(); fitAll(); };
+  }
+  lmarkers.forEach((m, i) => { m.setIcon(numIcon(i, sel === i, pts[i][4], prev === i)); m.setZIndexOffset(sel === i || prev === i ? 1000 : 0); });
+  if (lline) { lline.remove(); lline = null; }
+  if (sel != null && prev != null && prev !== sel && pts[prev]) lline = L.polyline([[pts[prev][2], pts[prev][3]], [pts[sel][2], pts[sel][3]]], { color:"#ffd400", weight:3, dashArray:"7 5" }).addTo(lmap);
+  document.getElementById("leg").innerHTML = pts.map((p, i) => `<li><button type="button" data-i="${i}" class="${sel === i ? "on" : ""}">${i + 1}. ${esc(p[1])}</button></li>`).join("");
+  const s = sel == null ? null : pts[sel];
+  document.getElementById("selinfo").innerHTML = s
+    ? `<div class="selbox"><b>${esc(s[1])}</b><br>${s[2].toFixed(s[4] ? 2 : 6)}°, ${s[3].toFixed(s[4] ? 2 : 6)}°<br><a href="${sat(s[2], s[3], s[4] ? 13 : 16)}" target="_blank" rel="noopener">구글 위성 지도로 열기 ↗</a></div>`
+    : `<p class="note">번호나 본문의 📍를 누르면 그 지점으로 확대됩니다. 마우스 휠과 드래그로 확대·이동할 수 있습니다.</p>`;
+  document.getElementById("selinfo").innerHTML += distHtml(pts);
+}
+function pick(i) {
+  choose(i); renderMap();
+  const p = ptsOf(current)[i], q = prev != null && prev !== sel ? ptsOf(current)[prev] : null;
+  clearTimeout(flyT);
+  flyT = setTimeout(() => {
+  if (lmap && p && q) lmap.flyToBounds(L.latLngBounds([[p[2], p[3]], [q[2], q[3]]]), { padding:[50,50], maxZoom:16, duration:0.8 });
+  else if (lmap && p) lmap.flyTo([p[2], p[3]], Math.max(lmap.getZoom(), p[4] ? 13 : 16), { duration:0.8 });
+  }, 460);
+  document.getElementById("map").scrollIntoView({block:"nearest", behavior:"smooth"});
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest(".pin, #map [data-i]");
+  const md = e.target.closest("#tabs [data-mode]");
+  if (md) return setMode(md.dataset.mode);
+  const fb = e.target.closest("[data-fy], [data-fc]");
+  if (fb) { if (fb.dataset.fy !== undefined) fy = fb.dataset.fy; else fc = fb.dataset.fc; bsel = null; return renderBig(); }
+  const bb = e.target.closest("#bigmap [data-b]");
+  if (bb) return pickBig(+bb.dataset.b);
+  const g = e.target.closest("[data-go]");
+  if (g) { current = g.dataset.go; sel = null; prev = null; setMode("list"); (() => {
+  const go = () => { renderList(); renderPost(); if (mode === "map") renderBig(); };
+  $("sq").addEventListener("input", e => { q = e.target.value; go(); });
+  $("sqx").addEventListener("click", () => { q = ""; go(); $("sq").focus(); });
+  $("sq").addEventListener("keydown", e => {
+    if (e.key === "Escape") { q = ""; go(); }
+    if (e.key === "Enter" && !e.isComposing) {
+      const h = POSTS.filter(matchPost);
+      if (h.length) { current = h[0].id; sel = null; prev = null; renderList(); renderPost(); renderMap(); }
+    }
+  });
+})();
+renderList(); renderPost(); renderMap(); renderFilters(); window.scrollTo({top:0}); return; }
+  const a = e.target.closest("#map [data-act]");
+  if (a) return act(a.dataset.act);
+  if (t) tap(+t.dataset.i);
+});
+
+const CATS = { nuke:["핵·미사일","#e5332a"], mil:["군사","#2f7ae5"], border:["국경·통제","#b26a00"],
+  econ:["경제·산업","#1a9e57"], soc:["사회·환경","#8a4fbf"], etc:["블로그·기타","#8a8a8a"] };
+let mode = "list", fy = "", fc = "", bsel = null;
+function bigPts() {
+  return POSTS.filter(p => (!fy || p.date.startsWith(fy)) && (!fc || p.cat === fc) && matchPost(p))
+    .flatMap(p => ptsOne(p.id).map(x => ({ id:p.id, ko:p.ko, date:p.date, cat:p.cat, name:x[1], lat:x[2], lng:x[3], est:!!x[4] })));
+}
+function renderFilters() {
+  const years = [...new Set(POSTS.map(p => p.date.slice(0, 4)))];
+  const chip = (k, v, label, cur, sw) => `<button data-${k}="${v}" class="${cur === v ? "on" : ""}">${sw ? `<span class="sw" style="background:${sw}"></span>` : ""}${label}</button>`;
+  $("filters").innerHTML =
+    `<div class="frow"><span>연도</span>${chip("fy", "", "전체", fy)}${years.map(y => chip("fy", y, y, fy)).join("")}</div>` +
+    `<div class="frow"><span>분류</span>${chip("fc", "", "전체", fc)}${Object.entries(CATS).map(([k, v]) => chip("fc", k, v[0], fc, v[1])).join("")}</div>`;
+}
+function bigInfo(pts) {
+  const b = bsel == null ? null : pts[bsel];
+  $("biginfo").innerHTML = b
+    ? `<div class="selbox">` +
+      `<b>${esc(b.name)}</b>${b.est ? ' <span class="note">(추정 위치)</span>' : ""}` +
+      `<div class="bmeta"><span class="sw" style="background:${CATS[b.cat][1]}"></span>${CATS[b.cat][0]} · ${b.lat.toFixed(b.est ? 2 : 6)}°, ${b.lng.toFixed(b.est ? 2 : 6)}°</div>` +
+      `<button type="button" class="golink" data-go="${b.id}">이 글 읽기 <b>${esc(b.ko)}</b><span>${b.date} →</span></button>` +
+      `<a class="gomap" href="${sat(b.lat, b.lng, b.est ? 12 : 16)}" target="_blank" rel="noopener">구글 위성 지도로 열기 ↗</a>` +
+      `</div>`
+    : `<p class="note">${q.trim() ? `검색 "${esc(q.trim())}" 적용 중 · ` : ""}지점 ${pts.length}곳. 점을 누르면 어느 시설인지, 어느 글의 내용인지 나오고 그 글로 바로 넘어갈 수 있습니다. 점선 테두리는 원문에 좌표가 없어 지명으로 잡은 추정 위치입니다.</p>`;
+}
+function renderBigSvg() {
+  const pts = bigPts(), box = $("bigmap");
+  renderFilters();
+  if (!pts.length) { box.innerHTML = ""; $("biginfo").innerHTML = `<p class="note">고른 조건에 맞는 지점이 없습니다.</p>`; return; }
+  const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
+  const lat0 = (Math.min(...lats) + Math.max(...lats)) / 2, c = Math.cos(lat0 * Math.PI / 180);
+  const xs = pts.map(p => (p.lng - Math.min(...lngs)) * c), ys = pts.map(p => Math.max(...lats) - p.lat);
+  const W = 700, H = 760, pad = 40;
+  const k = Math.min((W - pad * 2) / Math.max(Math.max(...xs), 0.01), (H - pad * 2) / Math.max(Math.max(...ys), 0.01));
+  const ox = pad + (W - pad * 2 - Math.max(...xs) * k) / 2, oy = pad + (H - pad * 2 - Math.max(...ys) * k) / 2;
+  const kmPx = k / 111.32, bar = [200, 100, 50, 20, 10, 5, 1].find(b => b * kmPx <= 160) || 1;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="시설 분포 지도">` +
+    `<text class="nlab" x="${W - 22}" y="26" text-anchor="middle">N</text><path class="narrow" d="M${W - 22} 30 v18 m-4 -12 l4 -6 l4 6"/>` +
+    `<path class="bar" d="M20 ${H - 18} h${(bar * kmPx).toFixed(1)}"/><text class="nlab" x="20" y="${H - 24}">${bar}km</text>` +
+    pts.map((p, i) => `<circle class="bd${bsel === i ? " on" : ""}" data-b="${i}" cx="${(ox + xs[i] * k).toFixed(1)}" cy="${(oy + ys[i] * k).toFixed(1)}" r="${bsel === i ? 9 : 6}" fill="${CATS[p.cat][1]}" fill-opacity="${p.est ? .45 : .85}" stroke="${p.est ? CATS[p.cat][1] : "#fff"}" stroke-width="${p.est ? 1.5 : 1}" stroke-dasharray="${p.est ? "3 2" : ""}"><title>${esc(p.name)} · ${esc(p.ko)}</title></circle>`).join("") +
+    `</svg>`;
+  bigInfo(pts);
+}
+let bmap = null, bmarks = [];
+const bIcon = (p, on) => L.divIcon({ className:"", html:`<div class="bmark${p.est ? " est" : ""}${on ? " on" : ""}" style="background:${CATS[p.cat][1]}"></div>`, iconSize: on ? [24,24] : [16,16], iconAnchor: on ? [12,12] : [8,8] });
+function renderBig() {
+  const pts = bigPts(), box = document.getElementById("bigmap");
+  renderFilters();
+  if (!window.L) return renderBigSvg();
+  if (!bmap) {
+    box.innerHTML = "";
+    bmap = L.map(box).setView([39.5, 127], 7);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom:18, attribution:"위성사진 © Esri 및 제공처" }).addTo(bmap);
+    L.control.scale({ imperial:false }).addTo(bmap);
+  }
+  bmarks.forEach(m => m.remove());
+  bmarks = pts.map((p, i) => L.marker([p.lat, p.lng], { icon: bIcon(p, bsel === i), zIndexOffset: bsel === i ? 1000 : 0 })
+    .bindTooltip(p.name + " · " + p.ko).addTo(bmap).on("click", () => pickBig(i)));
+  if (pts.length && bsel == null) bmap.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lng])), { padding:[30,30], maxZoom:12 });
+  bigInfo(pts);
+}
+function pickBig(i) {
+  const p = bigPts()[i];
+  bsel = i; renderBig();
+  if (bmap && p) bmap.flyTo([p.lat, p.lng], Math.max(bmap.getZoom(), p.est ? 11 : 14), { duration:0.8 });
+}
+function setMode(m) {
+  mode = m;
+  document.body.classList.toggle("mode-map", m === "map");
+  document.body.classList.toggle("mode-notes", m === "notes");
+  $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  if (m === "map") { renderBig(); if (bmap) setTimeout(() => bmap.invalidateSize(), 0); }
+  if (m === "notes" && window.ntOpen) window.ntOpen();
+}
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let current = POSTS[0].id;
+const url = p => BASE + p.path;
+const trUrl = p => "https://translate.google.com/translate?sl=en&tl=ko&hl=ko&u=" + encodeURIComponent(url(p));
+
+let q = "";
+const HAY = {};
+const hay = p => HAY[p.id] || (HAY[p.id] = (p.ko + " " + p.en + " " + p.date + " " +
+  p.sections.map(([h, xs]) => h + " " + xs.join(" ")).join(" ") + " " + p.key.join(" ") + " " +
+  (p.extra || []).join(" ") + " " + ptsOne(p.id).map(x => x[1]).join(" ")).toLowerCase());
+const terms = () => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const matchPost = p => { const t = terms(); return !t.length || t.every(x => hay(p).includes(x)); };
+const hl = t => {
+  const ts = terms();
+  if (!ts.length) return t;
+  return t.replace(new RegExp("(" + ts.map(x => esc(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi"), "<mark>$1</mark>");
+};
+const openYears = new Set();
+let lastCur = POSTS[0].id;
+function renderList() {
+  const cur = POSTS.find(p => p.id === current);
+  if (cur && current !== lastCur) openYears.add(cur.date.slice(0, 4));
+  lastCur = current;
+  const sq = $("sq");
+  if (sq && sq.value !== q) sq.value = q;
+  if ($("searchbox")) $("searchbox").classList.toggle("on", !!q.trim());
+  const head = `<li><button data-id="all" class="${current === "all" ? "on" : ""}"><span class="t">전체 지도 (모든 글의 좌표)</span></button></li>`;
+  const item = (p, d) => `<li><button data-id="${p.id}" class="${p.id === current ? "on" : ""}"><span class="d">${d}</span><span class="t">${hl(esc(p.ko))}</span></button></li>`;
+  if (q.trim()) {
+    const hits = POSTS.filter(matchPost);
+    $("list").innerHTML = head + `<li class="shits">검색 결과 ${hits.length}개 / 전체 ${POSTS.length}개</li>` +
+      (hits.length ? hits.map(p => item(p, p.date)).join("") : `<li class="shits">맞는 글이 없습니다.</li>`);
+  } else {
+    const years = [...new Set(POSTS.map(p => p.date.slice(0, 4)))];
+    $("list").innerHTML = head + years.map(y => {
+      const ps = POSTS.filter(p => p.date.startsWith(y)), open = openYears.has(y);
+      return `<li class="yr"><button data-year="${y}" aria-expanded="${open}"><span class="t"><span class="car">${open ? "▾" : "▸"}</span> ${y}년 <span class="cnt">${ps.length}</span></span></button>` +
+        (open ? `<ul>${ps.map(p => item(p, p.date.slice(5))).join("")}</ul>` : "") + `</li>`;
+    }).join("");
+  }
+  $("list").querySelectorAll("button[data-year]").forEach(b => b.onclick = () => { const y = b.dataset.year; openYears.has(y) ? openYears.delete(y) : openYears.add(y); renderList(); });
+  $("list").querySelectorAll("button[data-id]").forEach(b => b.onclick = () => { current = b.dataset.id; sel = null; prev = null; renderList(); renderPost(); renderMap(); window.scrollTo({top:0}); });
+}
+function renderPost() {
+  if (current === "all") {
+    $("view").innerHTML = `<h2>전체 지도</h2><p class="meta">정리된 모든 글에서 원문에 좌표가 나온 지점 ${ptsOf("all").length}곳을 한 지도에 모았습니다. 추정 위치는 뺐습니다.</p><ul>` +
+      POSTS.map(p => `<li><button type="button" class="pin" data-go="${p.id}">${esc(p.ko)}</button> <span class="en">${p.date} · 좌표 ${ptsOne(p.id).filter(x => !x[4]).length}곳</span></li>`).join("") + `</ul>`;
+    return;
+  }
+  const p = POSTS.find(x => x.id === current);
+  $("view").innerHTML =
+    `<h2>${hl(esc(p.ko))}</h2><p class="en">${esc(p.en)}</p><p class="meta">게시일 ${p.date} · 필자 Jacob Bogle</p>` +
+    `<div class="links top"><a href="${trUrl(p)}" target="_blank" rel="noopener">원문 전체를 한국어로 보기 (구글 번역) ↗</a><a href="${url(p)}" target="_blank" rel="noopener">영어 원문 ↗</a></div>` +
+    (fi => p.sections.map(([h, items]) => `<h3>${hl(esc(h))}</h3><ul>${items.map(i => `<li>${hl(esc(i))}${pins(p.id, fi++)}</li>`).join("")}</ul>`).join(""))(0) +
+    pinRest(p.id) +
+    (p.extra ? `<h3>보충 설명</h3><p class="note">아래는 원문에 없는 내용으로, Claude가 아는 배경 지식입니다. 틀릴 수 있으니 참고용으로만 보세요.</p><ul>${p.extra.map(i => `<li>${hl(esc(i))}</li>`).join("")}</ul>` : "") +
+    `<div class="key"><b>핵심 요약</b><ul>${p.key.map(i => `<li>${hl(esc(i))}</li>`).join("")}</ul></div>` +
+    `<p class="note">이 페이지는 원문의 내용 요약이며, 해석과 수치는 필자의 분석을 옮긴 것입니다.</p>`;
+}
+
+/* ---- chatbot ---- */
+const CONTEXT = POSTS.map(p =>
+  `### ${p.ko} (${p.en}, ${p.date})\n` +
+  p.sections.map(([h, items]) => `[${h}]\n- ` + items.join("\n- ")).join("\n") +
+  `\n[핵심 요약]\n- ` + p.key.join("\n- ")).join("\n\n");
+const INSTR =
+`너는 AccessDPRK 블로그(위성사진으로 북한을 분석, 필자 Jacob Bogle) 글의 한국어 정리본을 바탕으로 질문에 답하는 도우미다.
+규칙:
+- 아래 [정리본]에 있는 내용만 근거로 답한다. 없는 내용은 추측하지 말고 "정리본에는 없다"고 말한 뒤 원문 확인을 권한다.
+- 어느 글의 내용인지 글 제목을 짧게 언급한다. 필자의 추정과 확인된 사실을 구분해서 말한다.
+- 한국어로, 간단한 대화체로 3~6문장 이내로 답한다. 길게 나열하지 않는다.
+- 정치적 평가나 의견은 덧붙이지 않고, 필자 분석을 전달하는 선에서 답한다.`;
+let history = [];
+let busy = false, sample = null;
+
+function addMsg(role, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + (role === "user" ? "u" : "a");
+  d.innerHTML = `<span class="who">${role==="user"?"나":"Claude"}</span><span class="body"></span>`;
+  d.querySelector(".body").textContent = text;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+  return d.querySelector(".body");
+}
+async function ask(text) {
+  if (busy || !text.trim()) return;
+  if (!sample) { addMsg("assistant", "채팅 기능을 사용할 수 없는 환경입니다."); return; }
+  busy = true; $("send").disabled = true;
+  addMsg("user", text);
+  history.push({role:"user", content:text});
+  const cur = POSTS.find(x => x.id === current) || {ko:"전체 지도"};
+  let recent = history.slice(-9);               // 홀수 개 → 항상 user로 시작
+  const first = recent[0];
+  recent = [{role:"user", content: INSTR + `\n\n(사용자가 지금 열어 둔 글: ${cur.ko})\n\n[정리본]\n${CONTEXT}\n\n[대화]\n` + first.content}, ...recent.slice(1)];
+  const out = addMsg("assistant", "…");
+  try {
+    const r = await sample(recent, { cache:false, modelTier:"quick",
+      onText: ({text}) => { out.textContent = text; $("log").scrollTop = $("log").scrollHeight; } });
+    out.textContent = r.text;
+    history.push({role:"assistant", content:r.text});
+  } catch (e) {
+    out.textContent = e && e.code === "rate_limited" ? "요청이 많아요. 잠시 후 다시 시도해 주세요." :
+                      e && e.code === "not_granted" ? "채팅 사용 권한이 허용되지 않았어요." : "답변을 가져오지 못했어요. 다시 시도해 주세요.";
+    history.pop();
+  } finally { busy = false; $("send").disabled = false; }
+}
+
+const CHIPS = ["룡성-평성 구역은 영변과 뭐가 달라?", "북한 매장지는 왜 없애고 있어?", "벙커 단지는 뭐에 쓰는 거야?", "간척이 왜 문제야?"];
+$("chips").innerHTML = CHIPS.map(c => `<button type="button">${esc(c)}</button>`).join("");
+$("chips").querySelectorAll("button").forEach(b => b.onclick = () => ask(b.textContent));
+$("form").onsubmit = e => { e.preventDefault(); const t = $("q").value; $("q").value = ""; ask(t); };
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } });
+
+if (STANDALONE) document.body.classList.add('standalone');
+renderList(); renderPost(); renderMap(); renderFilters();
+(() => {
+  const bar = $("dragbar"), lay = document.querySelector(".layout");
+  if (!bar || !lay) return;
+  const DEF = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--navw")) || 260;
+  let w0 = DEF, on = false;
+  const apply = w => { lay.style.gridTemplateColumns = window.innerWidth > 820 ? w + "px 16px 1fr" : ""; };
+  const set = (w, save) => {
+    w0 = Math.max(190, Math.min(Math.min(700, window.innerWidth - 340), Math.round(w)));
+    apply(w0);
+    if (save) { try { localStorage.setItem("accessdprk-navw", w0); } catch (e) {} }
+  };
+  try { const v = +localStorage.getItem("accessdprk-navw"); if (v) set(v); else apply(DEF); } catch (e) { apply(DEF); }
+  const down = e => { on = true; bar.classList.add("on"); document.body.classList.add("dragging"); if (e.cancelable) e.preventDefault(); };
+  let raf = 0;
+  const sync = () => {
+    raf = 0;
+    if (typeof lmap !== "undefined" && lmap) lmap.invalidateSize({ animate:false });
+    if (typeof bmap !== "undefined" && bmap) bmap.invalidateSize({ animate:false });
+  };
+  const move = e => {
+    if (!on) return;
+    const x = e.clientX != null ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : null);
+    if (x == null) return;
+    set(x - lay.getBoundingClientRect().left, true);
+    if (!raf) raf = requestAnimationFrame(sync);
+  };
+  const up = () => {
+    if (!on) return;
+    on = false; bar.classList.remove("on"); document.body.classList.remove("dragging");
+    if (typeof lmap !== "undefined" && lmap) setTimeout(() => lmap.invalidateSize(), 0);
+    if (typeof bmap !== "undefined" && bmap) setTimeout(() => bmap.invalidateSize(), 0);
+  };
+  bar.addEventListener("pointerdown", down);
+  bar.addEventListener("mousedown", down);
+  bar.addEventListener("touchstart", down, { passive:false });
+  window.addEventListener("pointermove", move);
+  window.addEventListener("mousemove", move);
+  window.addEventListener("touchmove", move, { passive:true });
+  window.addEventListener("pointerup", up);
+  window.addEventListener("mouseup", up);
+  window.addEventListener("touchend", up);
+  window.addEventListener("blur", up);
+  window.addEventListener("resize", () => apply(w0));
+  bar.addEventListener("dblclick", () => set(DEF, true));
+})();
+(async () => {
+  try { sample = window.claude ? await window.claude.use("sample") : null; } catch (e) { sample = null; }
+  if (!sample) { $("form").style.display = "none"; $("chips").style.display = "none"; $("off").style.display = "block"; }
+})();
+</script>
+<script>
+/* ===== 내 장소 메모 (v18): 보고서에 나온 장소를 찾아 지도에 찍고 설명·메모를 남긴다 ===== */
+{
+/* ── 온라인 저장 설정: Supabase 프로젝트의 Project URL과 anon(publishable) key. 비워 두면 이 브라우저에만 저장 ── */
+const SB_URL = "";
+const SB_KEY = "";
+const NK = "accessdprk-mynotes-v1";
+const NCATS = { ind:["공장·산업","#e5332a"], mine:["광산·자원","#7a5c3e"], energy:["에너지·발전","#f0a020"], agri:["농업·수산","#1a9e57"],
+  market:["시장·유통","#d6338a"], trans:["교통·물류","#2f7ae5"], trade:["무역·국경","#b26a00"], zone:["경제특구·관광","#14a3b8"],
+  build:["건설·주택","#8a4fbf"], etc:["기타","#8a8a8a"] };
+/* 내장 지명: 온라인 검색이 안 될 때를 위한 주요 시·군 (시가지 중심, 대략) [한글, 영문, 위도, 경도] */
+const GAZ = [["평양","Pyongyang",39.039,125.762],["남포","Nampo",38.737,125.407],["개성","Kaesong",37.971,126.554],["사리원","Sariwon",38.506,125.755],
+  ["해주","Haeju",38.041,125.715],["송림","Songrim",38.754,125.645],["신의주","Sinuiju",40.101,124.398],["정주","Jongju",39.694,125.329],
+  ["안주","Anju",39.618,125.664],["순천","Sunchon",39.432,125.933],["평성","Pyongsong",39.246,125.872],["개천","Kaechon",39.700,125.890],
+  ["덕천","Tokchon",39.750,126.300],["영변","Yongbyon",39.810,125.800],["구성","Kusong",39.980,125.250],["강계","Kanggye",40.967,126.600],
+  ["만포","Manpo",41.146,126.290],["희천","Huichon",40.167,126.283],["혜산","Hyesan",41.402,128.178],["함흥","Hamhung",39.918,127.536],
+  ["흥남","Hungnam",39.832,127.618],["원산","Wonsan",39.153,127.444],["문천","Munchon",39.259,127.356],["신포","Sinpo",40.033,128.183],
+  ["단천","Tanchon",40.458,128.911],["김책","Kimchaek",40.667,129.200],["길주","Kilju",40.963,129.330],["청진","Chongjin",41.796,129.776],
+  ["회령","Hoeryong",42.434,129.751],["무산","Musan",42.228,129.208],["온성","Onsong",42.957,129.993],["나선(라진)","Rason Rajin",42.247,130.300],
+  ["선봉","Sonbong",42.333,130.400],["금강산","Kumgang",38.700,128.180],["단둥(중국)","Dandong",40.125,124.383],["훈춘(중국)","Hunchun",42.868,130.358]];
+const ea = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const br = s => ea(s).replace(/\n/g, "<br>");
+const N$ = id => document.getElementById(id);
+const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const today = () => { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0"); };
+const gsat = (lat, lng, z) => `https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lng}&zoom=${z}&basemap=satellite`;
+const gfind = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+const catOf = c => NCATS[c] || NCATS.etc;
+
+let notes = [], storeOk = true;
+try { const v = JSON.parse(localStorage.getItem(NK) || "[]"); notes = Array.isArray(v) ? v : []; } catch (e) { storeOk = false; }
+const persist = () => { try { localStorage.setItem(NK, JSON.stringify(notes)); storeOk = true; } catch (e) { storeOk = false; } ntStatus(); };
+const iso = t => { const d = new Date(t); return isNaN(d) ? "" : d.toISOString(); };
+const getDels = () => { try { return JSON.parse(localStorage.getItem(NK + "-del") || "{}") || {}; } catch (e) { return {}; } };
+const setDels = d => { try { localStorage.setItem(NK + "-del", JSON.stringify(d)); } catch (e) {} };
+const lastPick = () => { try { return JSON.parse(localStorage.getItem(NK + "-last") || "{}") || {}; } catch (e) { return {}; } };
+
+let nsel = null, draft = null, results = [], rmsg = "", lastQ = "", nq = "", ncat = "", delArm = null, delT = null, sTok = 0;
+let nmap = null, nmarks = [], dmark = null, nfirst = true;
+let sb = null, sbUser = null, syncing = false, syncAgain = false, syncMsg = "", lastSync = 0;
+
+function parseLL(s) {
+  const m = s.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/) || s.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s+(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if (!m) return null;
+  const lat = +m[1], lng = +m[2];
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+function localHits(q) {
+  const t = q.trim().toLowerCase(), out = [], seen = new Set();
+  if (!t) return out;
+  const add = (name, sub, lat, lng, approx) => {
+    const k = name + "|" + lat.toFixed(3) + "|" + lng.toFixed(3);
+    if (seen.has(k) || out.length >= 12) return;
+    seen.add(k); out.push({ name, sub, lat, lng, approx });
+  };
+  notes.forEach(n => (n.name + " " + (n.tags || []).join(" ")).toLowerCase().includes(t) && add(n.name, "내가 저장한 장소", n.lat, n.lng, n.approx));
+  GAZ.forEach(([ko, en, a, b]) => (ko + " " + en).toLowerCase().includes(t) && add(ko, "내장 지명 · 시가지 중심(대략)", a, b, true));
+  if (typeof POSTS !== "undefined" && typeof ptsOne === "function")
+    POSTS.forEach(p => ptsOne(p.id).forEach(x => x[1].toLowerCase().includes(t) && add(x[1], "AccessDPRK · " + p.ko, x[2], x[3], !!x[4])));
+  return out;
+}
+const AREA = ["city","town","county","state","province","municipality","district","borough","region","village","suburb","city_district","hamlet"];
+async function geo(q, kp) {
+  const u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&namedetails=1&accept-language=ko&q=" + encodeURIComponent(q) + (kp ? "&countrycodes=kp" : "");
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 9000);
+  try {
+    const r = await fetch(u, { signal: ac.signal });
+    if (!r.ok) throw new Error("http " + r.status);
+    const js = await r.json();
+    return js.map(x => ({ name: (x.namedetails && (x.namedetails["name:ko"] || x.namedetails.name)) || x.name || String(x.display_name).split(",")[0],
+      sub: "온라인 지도 · " + x.display_name, lat: +x.lat, lng: +x.lon, approx: AREA.includes(x.addresstype) }));
+  } finally { clearTimeout(to); }
+}
+async function ntSearch(q) {
+  q = q.trim(); if (!q) return;
+  lastQ = q;
+  const ll = parseLL(q);
+  if (ll) { results = []; rmsg = ""; ntRes(); return ntPick({ name: "", lat: ll.lat, lng: ll.lng, approx: false }); }
+  const tok = ++sTok;
+  results = localHits(q); rmsg = "온라인 지도에서 찾는 중…"; ntRes();
+  try {
+    const on = await geo(q, N$("nkp").checked);
+    if (tok !== sTok) return;
+    results = results.concat(on);
+    rmsg = on.length ? "" : "온라인 지도에 결과가 없습니다. 다른 표기(영문, '군'·'리' 빼기)로 찾거나, 지도를 직접 클릭하세요.";
+  } catch (e) {
+    if (tok !== sTok) return;
+    rmsg = "온라인 검색을 쓸 수 없는 환경입니다(인터넷 끊김 또는 차단). 내장 지명, 좌표 붙여넣기, 지도 클릭으로 추가할 수 있어요.";
+  }
+  ntRes();
+}
+function ntRes() {
+  N$("nres").innerHTML =
+    (results.length ? `<ul>${results.map((r, i) => `<li><button type="button" data-nr="${i}"><b>${ea(r.name)}</b>${r.approx ? " <span class=\"nimeta\">(대략)</span>" : ""}<small>${ea(r.sub)}</small></button></li>`).join("")}</ul>` : "") +
+    (rmsg ? `<p class="note">${ea(rmsg)}</p>` : "") +
+    (lastQ ? `<p class="note">못 찾겠으면 <a href="${ea(gfind(lastQ + (N$("nkp").checked ? " North Korea" : "")))}" target="_blank" rel="noopener">구글 지도에서 "${ea(lastQ)}" 찾기 ↗</a> 후 주소창 링크나 좌표를 위 칸에 붙여넣으세요.</p>` : "");
+}
+
+function ntVisible() {
+  const ts = nq.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return notes.filter(n => (!ncat || n.cat === ncat) &&
+    ts.every(t => [n.name, n.src, n.page, n.desc, n.memo, (n.tags || []).join(" "), catOf(n.cat)[0]].join(" ").toLowerCase().includes(t)))
+    .sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || "")));
+}
+function ntList() {
+  const vis = ntVisible();
+  const used = Object.keys(NCATS).filter(k => notes.some(n => n.cat === k));
+  const chip = (v, label, sw) => `<button type="button" data-ncat="${v}" class="${ncat === v ? "on" : ""}">${sw ? `<span class="nsw" style="background:${sw}"></span>` : ""}${label}</button>`;
+  N$("nchips").innerHTML = used.length > 1 ? chip("", "전체") + used.map(k => chip(k, NCATS[k][0], NCATS[k][1])).join("") : "";
+  N$("ncount").textContent = notes.length ? (vis.length === notes.length ? `${notes.length}곳` : `${vis.length} / ${notes.length}곳`) : "";
+  N$("nlist").innerHTML = vis.length ? vis.map(n => {
+    const c = catOf(n.cat), on = nsel === n.id;
+    return `<li class="${on ? "on" : ""}" data-nli="${ea(n.id)}"><button type="button" class="nihead" data-nid="${ea(n.id)}"><span class="nsw" style="background:${c[1]}"></span><b>${ea(n.name)}</b>` +
+      `<span class="nisub">${c[0]}${n.src ? " · " + ea(n.src) : ""}${n.page ? " " + ea(n.page) : ""}</span></button>` +
+      (on ? `<div class="nibody">` +
+        (n.desc ? `<p><span class="nlbl">보고서 내용</span>${br(n.desc)}</p>` : "") +
+        (n.memo ? `<p><span class="nlbl">내 메모</span>${br(n.memo)}</p>` : "") +
+        ((n.tags || []).length ? `<p class="ntags">${n.tags.map(t => "#" + ea(t)).join(" ")}</p>` : "") +
+        `<p class="nimeta">${(+n.lat).toFixed(5)}, ${(+n.lng).toFixed(5)}${n.approx ? " (대략적인 위치)" : ""} · ${ea(String(n.updated || n.created || "").slice(0, 10))} 저장</p>` +
+        `<div class="nbtns"><button type="button" data-nedit="${ea(n.id)}">수정</button>` +
+        `<button type="button" data-ndel="${ea(n.id)}" class="${delArm === n.id ? "arm" : ""}">${delArm === n.id ? "한 번 더 누르면 삭제" : "삭제"}</button>` +
+        `<a href="${ea(gsat(n.lat, n.lng, n.approx ? 12 : 16))}" target="_blank" rel="noopener">구글 위성 지도 ↗</a></div></div>` : "") +
+      `</li>`;
+  }).join("") : `<p class="note">${notes.length ? "조건에 맞는 장소가 없습니다." : "아직 저장한 장소가 없습니다. 위에서 장소를 찾거나 지도를 클릭해 첫 메모를 남겨 보세요."}</p>`;
+}
+function ntStatus() {
+  N$("nstat").textContent = sbUser ? "로그인되어 있어 메모가 온라인에 저장됩니다. 어느 기기에서든 로그인하면 같은 메모가 보여요." : storeOk
+    ? "이 브라우저에 자동 저장됩니다. 다른 브라우저·컴퓨터로 옮기거나 혹시 모를 때를 위해 가끔 파일로 내보내 두세요."
+    : "⚠ 이 화면에서는 브라우저 저장이 되지 않습니다. 닫기 전에 꼭 파일로 내보내거나 텍스트를 복사해 두세요.";
+}
+
+const ntIcon = (c, on, tmp, approx) => L.divIcon({ className: "", html: `<div class="nmk${on ? " on" : ""}${tmp ? " tmp" : ""}${approx ? " approx" : ""}" style="background:${c}"></div>`,
+  iconSize: on || tmp ? [22, 22] : [14, 14], iconAnchor: on || tmp ? [11, 11] : [7, 7] });
+function ntMarks() {
+  if (!nmap) return;
+  nmarks.forEach(m => m.remove());
+  nmarks = ntVisible().filter(n => !draft || n.id !== draft.id).map(n =>
+    L.marker([n.lat, n.lng], { icon: ntIcon(catOf(n.cat)[1], nsel === n.id, false, n.approx), zIndexOffset: nsel === n.id ? 1000 : 0 })
+      .bindTooltip(n.name).on("click", () => ntSelect(n.id, true)).addTo(nmap));
+  if (dmark) { dmark.remove(); dmark = null; }
+  if (draft && isFinite(draft.lat) && isFinite(draft.lng)) {
+    dmark = L.marker([draft.lat, draft.lng], { icon: ntIcon("#ff3b30", false, true), draggable: true, zIndexOffset: 2000 })
+      .bindTooltip("끌어서 위치 조정").addTo(nmap);
+    dmark.on("dragend", () => { const p = dmark.getLatLng(); draft.lat = p.lat; draft.lng = p.lng; ntSyncLL(); });
+  }
+}
+const ntFly = (lat, lng, approx) => { if (nmap) nmap.flyTo([lat, lng], Math.max(nmap.getZoom(), approx ? 11 : 15), { duration: 0.7 }); };
+function ntAll() { ntList(); ntMarks(); ntStatus(); }
+
+function ntForm() {
+  const f = N$("nform");
+  if (!draft) { f.hidden = true; f.innerHTML = ""; return; }
+  f.hidden = false;
+  const srcs = [...new Set(notes.map(n => n.src).filter(Boolean))];
+  f.innerHTML = `<h3>${draft.id ? "장소 메모 수정" : "새 장소 메모"}</h3>` +
+    `<label>이름<input id="nf-name" value="${ea(draft.name)}" placeholder="예: 남포 갑문, 김책제철연합기업소" autocomplete="off"></label>` +
+    `<div class="nrow"><label>분류<select id="nf-cat">${Object.entries(NCATS).map(([k, v]) => `<option value="${k}"${draft.cat === k ? " selected" : ""}>${v[0]}</option>`).join("")}</select></label>` +
+    `<label>쪽·항목<input id="nf-page" value="${ea(draft.page)}" placeholder="예: p.23" autocomplete="off"></label></div>` +
+    `<label>출처(보고서)<input id="nf-src" list="nf-srcs" value="${ea(draft.src)}" placeholder="예: KDI 북한경제리뷰 2025년 3월호" autocomplete="off"><datalist id="nf-srcs">${srcs.map(s => `<option value="${ea(s)}">`).join("")}</datalist></label>` +
+    `<label>보고서 내용 요약<textarea id="nf-desc" rows="3" placeholder="보고서에서 이 장소가 어떤 맥락으로 나왔는지">${ea(draft.desc)}</textarea></label>` +
+    `<label>내 메모<textarea id="nf-memo" rows="3" placeholder="내 생각, 궁금한 점, 더 찾아볼 것">${ea(draft.memo)}</textarea></label>` +
+    `<label>태그<input id="nf-tags" value="${ea(draft.tags)}" placeholder="쉼표로 구분 · 예: 제재, 석탄, 2024" autocomplete="off"></label>` +
+    `<div class="nrow"><label>위도<input id="nf-lat" inputmode="decimal" value="${(+draft.lat).toFixed(6)}"></label><label>경도<input id="nf-lng" inputmode="decimal" value="${(+draft.lng).toFixed(6)}"></label></div>` +
+    `<label class="chk"><input type="checkbox" id="nf-approx"${draft.approx ? " checked" : ""}> 대략적인 위치 (시·군 중심 등)</label>` +
+    `<p class="note">지도를 클릭하거나 빨간 핀을 끌면 위치가 바뀝니다.</p>` +
+    `<p class="nerr" id="nf-err"></p>` +
+    `<div class="nbtns"><button type="button" class="pri" id="nf-save">저장</button><button type="button" id="nf-cancel">취소</button></div>`;
+}
+function ntRead() {
+  if (!draft || !N$("nf-name")) return;
+  draft.name = N$("nf-name").value; draft.cat = N$("nf-cat").value; draft.page = N$("nf-page").value; draft.src = N$("nf-src").value;
+  draft.desc = N$("nf-desc").value; draft.memo = N$("nf-memo").value; draft.tags = N$("nf-tags").value;
+  draft.lat = parseFloat(N$("nf-lat").value); draft.lng = parseFloat(N$("nf-lng").value); draft.approx = N$("nf-approx").checked;
+}
+function ntSyncLL() {
+  if (N$("nf-lat")) { N$("nf-lat").value = (+draft.lat).toFixed(6); N$("nf-lng").value = (+draft.lng).toFixed(6); }
+}
+function ntStart(base) {
+  const last = lastPick();
+  draft = { id: null, name: base.name || "", cat: NCATS[last.cat] ? last.cat : "ind", src: last.src || "", page: "", desc: "", memo: "", tags: "",
+    lat: base.lat, lng: base.lng, approx: !!base.approx };
+  nsel = null;
+  ntForm(); ntAll(); ntFly(base.lat, base.lng, base.approx);
+  const el = N$(draft.name ? "nf-desc" : "nf-name");
+  if (el) { el.focus({ preventScroll: true }); if (window.innerWidth <= 820) N$("nform").scrollIntoView({ block: "start", behavior: "smooth" }); }
+}
+function ntPick(r) {
+  if (draft) {
+    ntRead();
+    draft.lat = r.lat; draft.lng = r.lng; draft.approx = !!r.approx;
+    if (!draft.name.trim() && r.name) draft.name = r.name;
+    ntForm(); ntMarks(); ntFly(r.lat, r.lng, r.approx);
+  } else ntStart(r);
+}
+function ntEdit(id) {
+  const n = notes.find(x => x.id === id); if (!n) return;
+  draft = Object.assign({}, n, { tags: (n.tags || []).join(", ") });
+  nsel = null;
+  ntForm(); ntAll(); ntFly(n.lat, n.lng, n.approx);
+  N$("nform").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function ntSave() {
+  ntRead();
+  const err = N$("nf-err");
+  if (!draft.name.trim()) { err.textContent = "이름을 적어 주세요."; N$("nf-name").focus(); return; }
+  if (!isFinite(draft.lat) || !isFinite(draft.lng) || Math.abs(draft.lat) > 90 || Math.abs(draft.lng) > 180) { err.textContent = "위도·경도 값이 올바르지 않습니다."; return; }
+  const now = new Date().toISOString();
+  const rec = { id: draft.id || nid(), name: draft.name.trim(), cat: draft.cat, src: draft.src.trim(), page: draft.page.trim(),
+    desc: draft.desc.trim(), memo: draft.memo.trim(),
+    tags: draft.tags.split(/[,，]/).map(s => s.trim().replace(/^#/, "")).filter(Boolean),
+    lat: +(+draft.lat).toFixed(6), lng: +(+draft.lng).toFixed(6), approx: !!draft.approx, created: draft.created || now, updated: now };
+  const i = notes.findIndex(n => n.id === rec.id);
+  if (i >= 0) notes[i] = rec; else notes.unshift(rec);
+  persist(); ntPush([ntRow(rec)]);
+  try { localStorage.setItem(NK + "-last", JSON.stringify({ cat: rec.cat, src: rec.src })); } catch (e) {}
+  draft = null; nsel = rec.id;
+  ntForm(); ntAll(); ntFly(rec.lat, rec.lng, rec.approx);
+  const li = document.querySelector(`#nlist [data-nli="${CSS.escape(rec.id)}"]`);
+  if (li) li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function ntSelect(id, fromMap) {
+  nsel = nsel === id && !fromMap ? null : id;
+  ntAll();
+  const n = notes.find(x => x.id === nsel);
+  if (n) {
+    ntFly(n.lat, n.lng, n.approx);
+    const li = document.querySelector(`#nlist [data-nli="${CSS.escape(n.id)}"]`);
+    if (li && fromMap) li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+function ntDel(id) {
+  if (delArm !== id) { delArm = id; clearTimeout(delT); delT = setTimeout(() => { delArm = null; ntList(); }, 4000); return ntList(); }
+  delArm = null; clearTimeout(delT);
+  notes = notes.filter(n => n.id !== id);
+  if (nsel === id) nsel = null;
+  const t = new Date().toISOString(), d = getDels(); d[id] = t; setDels(d);
+  persist(); ntAll(); ntPush([{ id, data: {}, updated_at: t, deleted: true }]);
+}
+
+const ntDump = () => JSON.stringify({ app: "accessdprk-mynotes", version: 1, exported: new Date().toISOString(), notes }, null, 2);
+function ntImport(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return "불러오지 못했습니다: JSON 형식이 아닙니다."; }
+  const arr = Array.isArray(data) ? data : data && Array.isArray(data.notes) ? data.notes : null;
+  if (!arr) return "불러오지 못했습니다: 장소 목록을 찾을 수 없습니다.";
+  let add = 0, upd = 0, skip = 0;
+  arr.forEach(x => {
+    if (!x || typeof x.name !== "string" || !isFinite(+x.lat) || !isFinite(+x.lng)) { skip++; return; }
+    const rec = { id: String(x.id || nid()), name: x.name, cat: NCATS[x.cat] ? x.cat : "etc", src: String(x.src || ""), page: String(x.page || ""),
+      desc: String(x.desc || ""), memo: String(x.memo || ""), tags: Array.isArray(x.tags) ? x.tags.map(String) : [],
+      lat: +x.lat, lng: +x.lng, approx: !!x.approx, created: String(x.created || ""), updated: iso(x.updated || x.created) || new Date().toISOString() };
+    const i = notes.findIndex(n => n.id === rec.id);
+    if (i < 0) { notes.push(rec); add++; }
+    else if (rec.updated > String(notes[i].updated || "")) { notes[i] = rec; upd++; }
+    else skip++;
+  });
+  persist(); ntAll(); ntSync();
+  if (nmap && notes.length) nmap.fitBounds(L.latLngBounds(notes.map(n => [n.lat, n.lng])), { padding: [30, 30], maxZoom: 12 });
+  return `불러오기 완료: 새 장소 ${add}곳, 갱신 ${upd}곳${skip ? `, 건너뜀 ${skip}곳(이미 같거나 더 최신이거나 형식 오류)` : ""}.`;
+}
+
+function ntMapInit() {
+  const box = N$("nmap");
+  if (!window.L) { box.innerHTML = `<p class="note" style="padding:16px">지도 라이브러리를 불러오지 못했습니다(인터넷 연결 확인). 목록과 메모는 그대로 쓸 수 있어요.</p>`; return; }
+  nmap = L.map(box).setView([39.8, 127.2], 7);
+  const satL = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "위성사진 © Esri 및 제공처" });
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap 기여자" });
+  const lab = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18 });
+  satL.addTo(nmap); lab.addTo(nmap);
+  const ref = L.layerGroup();
+  if (typeof POSTS !== "undefined" && typeof ptsOne === "function")
+    POSTS.forEach(p => ptsOne(p.id).forEach(x => L.circleMarker([x[2], x[3]], { radius: 4, color: "#fff", weight: 1, fillColor: "#9a9a9a", fillOpacity: 0.9, bubblingMouseEvents: false })
+      .bindTooltip(x[1] + " · " + p.ko).on("click", () => ntPick({ name: x[1], lat: x[2], lng: x[3], approx: !!x[4] })).addTo(ref)));
+  L.control.layers({ "위성사진": satL, "일반 지도(OSM, 한글 지명)": osm }, { "위성 위 지명 표시": lab, "AccessDPRK 블로그 지점": ref }).addTo(nmap);
+  L.control.scale({ imperial: false }).addTo(nmap);
+  nmap.on("click", e => {
+    const { lat, lng } = e.latlng;
+    if (draft) { ntRead(); draft.lat = lat; draft.lng = lng; ntSyncLL(); if (dmark) dmark.setLatLng(e.latlng); return; }
+    const d = document.createElement("div");
+    d.className = "npop";
+    d.innerHTML = `${lat.toFixed(5)}, ${lng.toFixed(5)}<br>`;
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = "여기에 장소 메모 추가";
+    b.onclick = () => { nmap.closePopup(); ntStart({ name: "", lat, lng, approx: false }); };
+    d.appendChild(b);
+    L.popup().setLatLng(e.latlng).setContent(d).openOn(nmap);
+  });
+}
+/* ── 온라인 저장(Supabase): 테이블 place_notes(id, user_id, data, updated_at, deleted), 최신 것이 이긴다 ── */
+const ntRow = n => ({ id: n.id, data: n, updated_at: n.updated, deleted: false });
+const sbErr = e => (e && e.message) ? e.message : String(e);
+async function ntPush(rows) {
+  if (!sb || !sbUser || !rows.length) return;
+  const { error } = await sb.from("place_notes").upsert(rows);
+  if (error) { syncMsg = "온라인 저장 실패(다음 동기화 때 다시 시도): " + sbErr(error); }
+  else {
+    const d = getDels(); rows.forEach(r => { if (r.deleted) delete d[r.id]; }); setDels(d);
+    syncMsg = "온라인에 저장됨 · " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  }
+  ntCloudUI();
+}
+async function ntSync() {
+  if (!sb || !sbUser) return false;
+  if (syncing) { syncAgain = true; return false; }
+  syncing = true; syncMsg = "동기화 중…"; ntCloudUI();
+  let ok = false;
+  try {
+    const { data: rows, error } = await sb.from("place_notes").select("id,data,updated_at,deleted");
+    if (error) throw error;
+    const dels = getDels(), remote = new Map(), push = [];
+    rows.forEach(r => remote.set(r.id, r));
+    rows.forEach(r => {
+      const ru = iso(r.updated_at), i = notes.findIndex(n => n.id === r.id);
+      const lu = i >= 0 ? String(notes[i].updated || "") : String(dels[r.id] || "");
+      if (ru <= lu) return;
+      if (r.deleted) { if (i >= 0) notes.splice(i, 1); }
+      else { const rec = Object.assign({}, r.data, { id: r.id, updated: ru }); if (i >= 0) notes[i] = rec; else notes.push(rec); }
+      delete dels[r.id];
+    });
+    notes.forEach(n => { const r = remote.get(n.id); if (String(n.updated || "") > (r ? iso(r.updated_at) : "")) push.push(ntRow(n)); });
+    Object.entries(dels).forEach(([id, t]) => { const r = remote.get(id); if (!r || (!r.deleted && t > iso(r.updated_at))) push.push({ id, data: {}, updated_at: t, deleted: true }); });
+    if (push.length) { const { error: e2 } = await sb.from("place_notes").upsert(push); if (e2) throw e2; }
+    setDels({}); persist(); ntAll();
+    if (nsel && !notes.some(n => n.id === nsel)) nsel = null;
+    lastSync = Date.now(); ok = true;
+    syncMsg = "동기화 완료 · " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  } catch (e) { syncMsg = "동기화 실패: " + sbErr(e); }
+  syncing = false; ntCloudUI();
+  if (syncAgain) { syncAgain = false; return ntSync(); }
+  return ok;
+}
+function ntCloudUI() {
+  const box = N$("ncloud"); if (!box) return;
+  ntStatus();
+  if (!SB_URL || !SB_KEY) { box.innerHTML = ""; return; }
+  if (!window.supabase) { box.innerHTML = `<p class="nerr">온라인 저장 모듈을 불러오지 못했습니다(인터넷 연결 확인). 지금은 이 브라우저에만 저장됩니다.</p>`; return; }
+  if (!sbUser) {
+    if (N$("nlogin")) { N$("nlogin-msg").textContent = syncMsg; return; }
+    box.innerHTML = `<form id="nlogin"><p class="note" style="margin:0 0 6px">로그인하면 어느 기기에서든 같은 메모를 보고 고칠 수 있어요.</p>` +
+      `<label>이메일<input id="nl-email" type="email" autocomplete="username" required></label>` +
+      `<label>비밀번호<input id="nl-pw" type="password" autocomplete="current-password" required></label>` +
+      `<div class="nbtns"><button type="submit" class="pri">로그인</button></div><p class="nerr" id="nlogin-msg">${ea(syncMsg)}</p></form>`;
+    return;
+  }
+  box.innerHTML = `<p class="note" style="margin:0"><b style="color:var(--fg)">☁ ${ea(sbUser.email || "")}</b> 로그인됨</p>` +
+    `<p class="note" id="nsyncmsg">${ea(syncMsg)}</p>` +
+    `<div class="nbtns"><button type="button" id="nsync">지금 동기화</button><button type="button" id="nlogout">로그아웃</button></div>`;
+}
+async function ntCloudInit() {
+  if (!SB_URL || !SB_KEY || !window.supabase) return ntCloudUI();
+  try {
+    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "accessdprk-sb-auth" } });
+    const { data } = await sb.auth.getSession();
+    sbUser = data && data.session ? data.session.user : null;
+    sb.auth.onAuthStateChange((ev, session) => {
+      const u = session ? session.user : null, changed = (u && u.id) !== (sbUser && sbUser.id);
+      sbUser = u;
+      if (changed) { syncMsg = ""; ntCloudUI(); if (u) setTimeout(ntSync, 0); }
+    });
+  } catch (e) { syncMsg = "온라인 저장 연결 실패: " + sbErr(e); }
+  ntCloudUI();
+  if (sbUser) ntSync();
+}
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "nlogin") return;
+  e.preventDefault();
+  if (!sb) return;
+  N$("nlogin-msg").textContent = "로그인 중…";
+  const { error } = await sb.auth.signInWithPassword({ email: N$("nl-email").value.trim(), password: N$("nl-pw").value });
+  if (error) N$("nlogin-msg").textContent = /invalid/i.test(error.message) ? "이메일 또는 비밀번호가 맞지 않습니다." : "로그인 실패: " + error.message;
+});
+document.addEventListener("click", async e => {
+  if (e.target.id === "nsync") return ntSync();
+  if (e.target.id === "nlogout") {
+    const ok = await ntSync();
+    if (!ok && !e.target.dataset.force) { e.target.dataset.force = "1"; e.target.textContent = "동기화 실패 · 그래도 로그아웃"; return; }
+    await sb.auth.signOut();
+    notes = []; setDels({}); nsel = null; draft = null; persist(); ntForm(); ntAll();
+    syncMsg = "로그아웃했습니다. 이 기기의 사본도 지웠어요.";
+    ntCloudUI();
+  }
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && sbUser && Date.now() - lastSync > 30000) ntSync(); });
+
+window.ntOpen = () => {
+  if (nfirst) {
+    nfirst = false;
+    ntMapInit();
+    if (nmap && notes.length) nmap.fitBounds(L.latLngBounds(notes.map(n => [n.lat, n.lng])), { padding: [30, 30], maxZoom: 12 });
+  }
+  ntAll();
+  if (nmap) setTimeout(() => nmap.invalidateSize(), 0);
+};
+
+N$("nsform").addEventListener("submit", e => { e.preventDefault(); ntSearch(N$("nsq").value); });
+N$("nfq").addEventListener("input", e => { nq = e.target.value; ntAll(); });
+N$("notesview").addEventListener("input", e => {
+  if (draft && (e.target.id === "nf-lat" || e.target.id === "nf-lng")) {
+    const a = parseFloat(N$("nf-lat").value), b = parseFloat(N$("nf-lng").value);
+    if (isFinite(a) && isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180) { draft.lat = a; draft.lng = b; if (dmark) dmark.setLatLng([a, b]); }
+  }
+});
+N$("notesview").addEventListener("keydown", e => {
+  if (draft && e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.closest("#nform")) { e.preventDefault(); ntSave(); }
+});
+N$("notesview").addEventListener("click", e => {
+  const t = e.target;
+  const r = t.closest("[data-nr]"); if (r) return ntPick(results[+r.dataset.nr]);
+  const s = t.closest("[data-nid]"); if (s) return ntSelect(s.dataset.nid, false);
+  const ed = t.closest("[data-nedit]"); if (ed) return ntEdit(ed.dataset.nedit);
+  const dl = t.closest("[data-ndel]"); if (dl) return ntDel(dl.dataset.ndel);
+  const c = t.closest("[data-ncat]"); if (c) { ncat = c.dataset.ncat; return ntAll(); }
+  if (t.id === "nf-save") return ntSave();
+  if (t.id === "nf-cancel") { draft = null; ntForm(); return ntAll(); }
+  if (t.id === "nexp") {
+    try {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([ntDump()], { type: "application/json" }));
+      a.download = `dprk-place-notes-${today()}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      N$("nbmsg").textContent = `장소 ${notes.length}곳을 파일로 내보냈습니다. 다운로드가 안 됐다면 아래 '텍스트로 복사'를 쓰세요.`;
+    } catch (err) { N$("nbmsg").textContent = "이 화면에서는 파일 저장이 막혀 있습니다. 아래 '텍스트로 복사'를 쓰세요."; }
+    return;
+  }
+  if (t.id === "nio-copy") {
+    const ta = N$("nio"); ta.value = ntDump(); ta.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(
+      () => { N$("nbmsg").textContent = "복사했습니다. 메모장 등에 붙여넣어 보관하세요."; },
+      () => { N$("nbmsg").textContent = "자동 복사가 막혀 있어 텍스트를 선택해 두었습니다. Ctrl/⌘+C로 복사하세요."; });
+    return;
+  }
+  if (t.id === "nio-load") { N$("nbmsg").textContent = ntImport(N$("nio").value); return; }
+});
+N$("niod").addEventListener("toggle", () => { if (N$("niod").open && !N$("nio").value) N$("nio").value = ntDump(); });
+N$("nimp").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  f.text().then(tx => { N$("nbmsg").textContent = ntImport(tx); e.target.value = ""; });
+});
+ntCloudInit();
+}
+</script>
+</body>
+</html>

@@ -166,8 +166,8 @@
   body.mode-notes #notesview { display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr); gap:18px; align-items:start; }
   body.mode-notes .layout, body.mode-notes .chat { display:none; }
   @media (min-width: 1400px) { body.mode-notes .wrap { max-width:1500px; } }
-  .nmapwrap { position:sticky; top:12px; }
-  #nmap { height:min(80vh, 900px); min-height:360px; border:1px solid var(--line); background:var(--soft); }
+  .nmapwrap { min-width:0; }
+  #nmap { height:min(62vh, 760px); min-height:360px; border:1px solid var(--line); background:var(--soft); }
   .npanel { display:flex; flex-direction:column; gap:14px; min-width:0; }
   .nbox { border:1px solid var(--line); padding:12px 14px; background:var(--bg); }
   .nbox h3 { margin:0 0 8px; font-size:15px; }
@@ -217,9 +217,32 @@
   .npop button { margin-top:6px; border:1px solid #1f4e8c; background:#1f4e8c; color:#fff; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
   details.nio summary { cursor:pointer; font-size:13px; color:var(--muted); margin-top:8px; }
   details.nio textarea { margin-top:6px; font-size:12px !important; font-family:ui-monospace, Menlo, monospace !important; }
+  #nart { margin-top:18px; }
+  #nart:empty { display:none; }
+  .nart h2 { font-size:24px; line-height:1.3; margin:0 0 6px; }
+  .nart .nameta { font-size:13px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; }
+  .nart .nameta a { color:var(--accent); }
+  .nart .nabody { font-size:16px; line-height:1.85; margin-top:14px; border-top:1px solid var(--line); padding-top:6px; }
+  .nart .nabody h3 { font-size:17px; margin:22px 0 8px; padding-top:14px; border-top:1px solid var(--line); }
+  .nart .nabody h3:first-child { border-top:0; padding-top:0; margin-top:10px; }
+  .nart .nabody p { margin:10px 0; }
+  .nart .nabody ul { margin:8px 0; padding-left:22px; }
+  .nart .nabody li { margin:6px 0; }
+  .nart .naempty { color:var(--muted); font-size:14px; }
+  .nphotos { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap:10px; margin-top:16px; }
+  .nphotos a { display:block; background:var(--soft); border:1px solid var(--line); min-height:120px; }
+  .nphotos img { display:block; width:100%; height:auto; }
+  .nart .nbtns { margin-top:16px; }
+  .nart .nbtns button, .nart .nbtns a { border:1px solid var(--line); background:none; color:var(--fg); padding:6px 12px; font:inherit; font-size:14px; cursor:pointer; text-decoration:none; }
+  .nart .nbtns button.arm { border-color:#e5332a; color:#e5332a; }
+  #nf-photos { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 6px; }
+  #nf-photos .nth { position:relative; width:84px; height:64px; background:var(--soft); border:1px solid var(--line); }
+  #nf-photos .nth img { width:100%; height:100%; object-fit:cover; display:block; }
+  #nf-photos .nth button { position:absolute; top:2px; right:2px; padding:0 6px; font-size:13px; line-height:20px; background:rgba(0,0,0,.65); color:#fff; border:0; }
+  #nform.drop { outline:2px dashed var(--accent); outline-offset:-4px; }
   @media (max-width: 820px) {
     body.mode-notes #notesview { grid-template-columns:minmax(0,1fr); }
-    .nmapwrap { position:static; order:-1; }
+    .nmapwrap { order:-1; }
     #nmap { height:55vh; }
   }
 </style>
@@ -227,7 +250,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>AccessDPRK 한국어 노트<span class="ver">v19 · 12-20</span></h1>
+    <h1>AccessDPRK 한국어 노트<span class="ver">v20 · 12-21</span></h1>
     <p>위성사진으로 북한을 분석하는 블로그 AccessDPRK(Jacob Bogle)의 글을 한국어로 정리한 개인용 노트입니다. 원문 번역이 아니라 내용 요약입니다.</p>
   </header>
 
@@ -267,7 +290,7 @@
         <p class="note" id="nbmsg"></p>
       </div>
     </div>
-    <div class="nmapwrap"><div id="nmap"></div></div>
+    <div class="nmapwrap"><div id="nmap"></div><article id="nart" class="nart"></article></div>
   </section>
 
   <div class="layout">
@@ -1300,20 +1323,99 @@ function ntList() {
   N$("nchips").innerHTML = used.length > 1 ? chip("", "전체") + used.map(k => chip(k, NCATS[k][0], NCATS[k][1])).join("") : "";
   N$("ncount").textContent = notes.length ? (vis.length === notes.length ? `${notes.length}곳` : `${vis.length} / ${notes.length}곳`) : "";
   N$("nlist").innerHTML = vis.length ? vis.map(n => {
-    const c = catOf(n.cat), on = nsel === n.id;
+    const c = catOf(n.cat), on = nsel === n.id, np = (n.photos || []).length;
     return `<li class="${on ? "on" : ""}" data-nli="${ea(n.id)}"><button type="button" class="nihead" data-nid="${ea(n.id)}"><span class="nsw" style="background:${c[1]}"></span><b>${ea(n.name)}</b>` +
-      `<span class="nisub">${c[0]}${n.src ? " · " + ea(n.src) : ""}${n.page ? " " + ea(n.page) : ""}</span></button>` +
-      (on ? `<div class="nibody">` +
-        (n.desc ? `<p><span class="nlbl">보고서 내용</span>${br(n.desc)}</p>` : "") +
-        (n.memo ? `<p><span class="nlbl">내 메모</span>${br(n.memo)}</p>` : "") +
-        ((n.tags || []).length ? `<p class="ntags">${n.tags.map(t => "#" + ea(t)).join(" ")}</p>` : "") +
-        `<p class="nimeta">${(+n.lat).toFixed(5)}, ${(+n.lng).toFixed(5)}${n.approx ? " (대략적인 위치)" : ""} · ${ea(String(n.updated || n.created || "").slice(0, 10))} 저장</p>` +
-        `<div class="nbtns"><button type="button" data-nedit="${ea(n.id)}">수정</button>` +
-        `<button type="button" data-ndel="${ea(n.id)}" class="${delArm === n.id ? "arm" : ""}">${delArm === n.id ? "한 번 더 누르면 삭제" : "삭제"}</button>` +
-        `<a href="${ea(gsat(n.lat, n.lng, n.approx ? 12 : 16))}" target="_blank" rel="noopener">구글 위성 지도 ↗</a></div></div>` : "") +
-      `</li>`;
+      `<span class="nisub">${c[0]}${n.src ? " · " + ea(n.src) : ""}${n.page ? " " + ea(n.page) : ""}${np ? ` · 사진 ${np}` : ""}</span></button></li>`;
   }).join("") : `<p class="note">${notes.length ? "조건에 맞는 장소가 없습니다." : "아직 저장한 장소가 없습니다. 위에서 장소를 찾거나 지도를 클릭해 첫 메모를 남겨 보세요."}</p>`;
+  ntArticle();
 }
+/* 본문: 빈 줄=문단, "## 제목"=소제목, "- "=목록, **굵게** */
+function ntMd(t) {
+  let out = "", list = false, para = [];
+  const inl = x => ea(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const flushP = () => { if (para.length) { out += `<p>${para.join("<br>")}</p>`; para = []; } };
+  const closeL = () => { if (list) { out += "</ul>"; list = false; } };
+  String(t || "").split("\n").forEach(raw => {
+    const l = raw.trim(); let m;
+    if (!l) { flushP(); closeL(); return; }
+    if ((m = l.match(/^#{1,3}\s+(.*)/))) { flushP(); closeL(); out += `<h3>${inl(m[1])}</h3>`; return; }
+    if ((m = l.match(/^[-•*·]\s+(.*)/))) { flushP(); if (!list) { out += "<ul>"; list = true; } out += `<li>${inl(m[1])}</li>`; return; }
+    closeL(); para.push(inl(l));
+  });
+  flushP(); closeL();
+  return out;
+}
+const ntBody = n => [n.desc, n.memo].filter(x => x && String(x).trim()).join("\n\n");
+function ntArticle() {
+  const box = N$("nart"); if (!box) return;
+  const n = notes.find(x => x.id === nsel);
+  if (!n) { box.innerHTML = ""; return; }
+  const c = catOf(n.cat), ph = n.photos || [], body = ntBody(n);
+  box.innerHTML = `<h2>${ea(n.name)}</h2>` +
+    `<div class="nameta"><span><span class="nsw" style="background:${c[1]}"></span> ${c[0]}</span>` +
+    (n.src ? `<span>${ea(n.src)}${n.page ? " " + ea(n.page) : ""}</span>` : "") +
+    `<span>${(+n.lat).toFixed(5)}, ${(+n.lng).toFixed(5)}${n.approx ? " (대략)" : ""}</span>` +
+    `<a href="${ea(gsat(n.lat, n.lng, n.approx ? 12 : 16))}" target="_blank" rel="noopener">구글 위성 지도 ↗</a></div>` +
+    `<div class="nabody">${body ? ntMd(body) : `<p class="naempty">아직 내용이 없습니다. 수정을 눌러 적어 보세요.</p>`}</div>` +
+    ((n.tags || []).length ? `<p class="ntags">${n.tags.map(t => "#" + ea(t)).join(" ")}</p>` : "") +
+    (ph.length ? `<div class="nphotos">${ph.map(pth => `<a target="_blank" rel="noopener" data-npa="${ea(pth)}"><img alt="" data-np="${ea(pth)}"></a>`).join("")}</div>` : "") +
+    `<div class="nbtns"><button type="button" data-nedit="${ea(n.id)}">수정</button>` +
+    `<button type="button" data-ndel="${ea(n.id)}" class="${delArm === n.id ? "arm" : ""}">${delArm === n.id ? "한 번 더 누르면 삭제" : "삭제"}</button></div>` +
+    `<p class="nimeta">${ea(String(n.updated || n.created || "").slice(0, 10))} 저장</p>`;
+  if (ph.length) ntFillPhotos(box, ph);
+}
+/* 사진: Supabase Storage 비공개 버킷 note-photos, 경로 {user id}/{장소 id}/{파일}.jpg, 보여줄 때 1시간짜리 서명 주소 */
+const NB = "note-photos", purl = {};
+async function ntSigned(paths) {
+  const now = Date.now(), need = paths.filter(x => !purl[x] || purl[x].exp < now + 60000);
+  if (need.length && sb && sbUser) {
+    const { data } = await sb.storage.from(NB).createSignedUrls(need, 3600);
+    (data || []).forEach(d => { if (d.signedUrl) purl[d.path] = { url: d.signedUrl, exp: now + 3600000 }; });
+  }
+  return paths.map(x => purl[x] ? purl[x].url : null);
+}
+async function ntFillPhotos(root, paths) {
+  if (!sb || !sbUser) { root.querySelectorAll("[data-np]").forEach(i => { i.alt = "로그인하면 사진이 보입니다"; }); return; }
+  const urls = await ntSigned(paths);
+  paths.forEach((pth, i) => {
+    const sel = `[data-np="${CSS.escape(pth)}"]`, a = root.querySelector(`[data-npa="${CSS.escape(pth)}"]`);
+    root.querySelectorAll(sel).forEach(img => { if (urls[i]) img.src = urls[i]; else img.alt = "사진을 불러오지 못했습니다"; });
+    if (a && urls[i]) a.href = urls[i];
+  });
+}
+async function ntShrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+  return new Promise(r => cv.toBlob(r, "image/jpeg", 0.85));
+}
+async function ntAddPhotos(files) {
+  if (!draft) return;
+  const err = N$("nf-err");
+  files = [...files].filter(f => /^image\//.test(f.type));
+  if (!files.length) return;
+  if (!sb || !sbUser) { err.textContent = "사진은 로그인한 상태에서만 올릴 수 있어요."; return; }
+  ntRead();
+  err.textContent = `사진 ${files.length}장 올리는 중…`;
+  for (const f of files) {
+    try {
+      const blob = await ntShrink(f), path = `${sbUser.id}/${draft.pid}/${nid()}.jpg`;
+      const { error } = await sb.storage.from(NB).upload(path, blob, { contentType: "image/jpeg" });
+      if (error) throw error;
+      draft.photos.push(path); draft.newPhotos.push(path);
+    } catch (e) { err.textContent = "사진 올리기 실패: " + sbErr(e); ntPhotoStrip(); return; }
+  }
+  err.textContent = "";
+  ntPhotoStrip();
+}
+function ntPhotoStrip() {
+  const box = N$("nf-photos"); if (!box || !draft) return;
+  box.innerHTML = draft.photos.map((pth, i) => `<div class="nth"><img alt="" data-np="${ea(pth)}"><button type="button" data-nfx="${i}" title="빼기">×</button></div>`).join("");
+  if (draft.photos.length) ntFillPhotos(box, draft.photos);
+}
+const ntRmPhotos = paths => { if (sb && sbUser && paths.length) sb.storage.from(NB).remove(paths); };
 function ntStatus() {
   N$("nstat").textContent = sbUser ? "로그인되어 있어 메모가 온라인에 저장됩니다. 어느 기기에서든 로그인하면 같은 메모가 보여요." : storeOk
     ? "이 브라우저에 자동 저장됩니다. 다른 브라우저·컴퓨터로 옮기거나 혹시 모를 때를 위해 가끔 파일로 내보내 두세요."
@@ -1348,19 +1450,21 @@ function ntForm() {
     `<div class="nrow"><label>분류<select id="nf-cat">${Object.entries(NCATS).map(([k, v]) => `<option value="${k}"${draft.cat === k ? " selected" : ""}>${v[0]}</option>`).join("")}</select></label>` +
     `<label>쪽·항목<input id="nf-page" value="${ea(draft.page)}" placeholder="예: p.23" autocomplete="off"></label></div>` +
     `<label>출처(보고서)<input id="nf-src" list="nf-srcs" value="${ea(draft.src)}" placeholder="예: KDI 북한경제리뷰 2025년 3월호" autocomplete="off"><datalist id="nf-srcs">${srcs.map(s => `<option value="${ea(s)}">`).join("")}</datalist></label>` +
-    `<label>보고서 내용 요약<textarea id="nf-desc" rows="3" placeholder="보고서에서 이 장소가 어떤 맥락으로 나왔는지">${ea(draft.desc)}</textarea></label>` +
-    `<label>내 메모<textarea id="nf-memo" rows="3" placeholder="내 생각, 궁금한 점, 더 찾아볼 것">${ea(draft.memo)}</textarea></label>` +
+    `<label>내용<textarea id="nf-desc" rows="9" placeholder="보고서 내용과 내 생각을 자유롭게 적어요.&#10;빈 줄 = 문단 나누기&#10;## 소제목&#10;- 목록">${ea(draft.desc)}</textarea></label>` +
+    `<label>사진</label><div id="nf-photos"></div>` +
+    `<div class="nbtns" style="margin-top:0"><label class="fbtn" style="margin:0">사진 추가<input type="file" id="nf-file" accept="image/*" multiple hidden></label><span class="note" style="margin:0">스크린샷은 이 칸에서 Ctrl+V로 바로 붙여넣기, 끌어다 놓기도 돼요</span></div>` +
     `<label>태그<input id="nf-tags" value="${ea(draft.tags)}" placeholder="쉼표로 구분 · 예: 제재, 석탄, 2024" autocomplete="off"></label>` +
     `<div class="nrow"><label>위도<input id="nf-lat" inputmode="decimal" value="${(+draft.lat).toFixed(6)}"></label><label>경도<input id="nf-lng" inputmode="decimal" value="${(+draft.lng).toFixed(6)}"></label></div>` +
     `<label class="chk"><input type="checkbox" id="nf-approx"${draft.approx ? " checked" : ""}> 대략적인 위치 (시·군 중심 등)</label>` +
     `<p class="note">지도를 클릭하거나 빨간 핀을 끌면 위치가 바뀝니다.</p>` +
     `<p class="nerr" id="nf-err"></p>` +
     `<div class="nbtns"><button type="button" class="pri" id="nf-save">저장</button><button type="button" id="nf-cancel">취소</button></div>`;
+  ntPhotoStrip();
 }
 function ntRead() {
   if (!draft || !N$("nf-name")) return;
   draft.name = N$("nf-name").value; draft.cat = N$("nf-cat").value; draft.page = N$("nf-page").value; draft.src = N$("nf-src").value;
-  draft.desc = N$("nf-desc").value; draft.memo = N$("nf-memo").value; draft.tags = N$("nf-tags").value;
+  draft.desc = N$("nf-desc").value; draft.memo = ""; draft.tags = N$("nf-tags").value;
   draft.lat = parseFloat(N$("nf-lat").value); draft.lng = parseFloat(N$("nf-lng").value); draft.approx = N$("nf-approx").checked;
 }
 function ntSyncLL() {
@@ -1369,7 +1473,7 @@ function ntSyncLL() {
 function ntStart(base) {
   const last = lastPick();
   draft = { id: null, name: base.name || "", cat: NCATS[last.cat] ? last.cat : "ind", src: last.src || "", page: "", desc: "", memo: "", tags: "",
-    lat: base.lat, lng: base.lng, approx: !!base.approx };
+    lat: base.lat, lng: base.lng, approx: !!base.approx, pid: nid(), photos: [], newPhotos: [], orig: [] };
   nsel = null;
   ntForm(); ntAll(); ntFly(base.lat, base.lng, base.approx);
   const el = N$(draft.name ? "nf-desc" : "nf-name");
@@ -1385,7 +1489,7 @@ function ntPick(r) {
 }
 function ntEdit(id) {
   const n = notes.find(x => x.id === id); if (!n) return;
-  draft = Object.assign({}, n, { tags: (n.tags || []).join(", ") });
+  draft = Object.assign({}, n, { tags: (n.tags || []).join(", "), desc: ntBody(n), memo: "", pid: n.id, photos: [...(n.photos || [])], newPhotos: [], orig: [...(n.photos || [])] });
   nsel = null;
   ntForm(); ntAll(); ntFly(n.lat, n.lng, n.approx);
   N$("nform").scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -1396,13 +1500,14 @@ function ntSave() {
   if (!draft.name.trim()) { err.textContent = "이름을 적어 주세요."; N$("nf-name").focus(); return; }
   if (!isFinite(draft.lat) || !isFinite(draft.lng) || Math.abs(draft.lat) > 90 || Math.abs(draft.lng) > 180) { err.textContent = "위도·경도 값이 올바르지 않습니다."; return; }
   const now = new Date().toISOString();
-  const rec = { id: draft.id || nid(), name: draft.name.trim(), cat: draft.cat, src: draft.src.trim(), page: draft.page.trim(),
-    desc: draft.desc.trim(), memo: draft.memo.trim(),
+  const rec = { id: draft.id || draft.pid, name: draft.name.trim(), cat: draft.cat, src: draft.src.trim(), page: draft.page.trim(),
+    desc: draft.desc.trim(), memo: "", photos: [...draft.photos],
     tags: draft.tags.split(/[,，]/).map(s => s.trim().replace(/^#/, "")).filter(Boolean),
     lat: +(+draft.lat).toFixed(6), lng: +(+draft.lng).toFixed(6), approx: !!draft.approx, created: draft.created || now, updated: now };
   const i = notes.findIndex(n => n.id === rec.id);
   if (i >= 0) notes[i] = rec; else notes.unshift(rec);
   persist(); ntPush([ntRow(rec)]);
+  ntRmPhotos(draft.orig.filter(x => !draft.photos.includes(x)));
   try { localStorage.setItem(NK + "-last", JSON.stringify({ cat: rec.cat, src: rec.src })); } catch (e) {}
   draft = null; nsel = rec.id;
   ntForm(); ntAll(); ntFly(rec.lat, rec.lng, rec.approx);
@@ -1422,6 +1527,8 @@ function ntSelect(id, fromMap) {
 function ntDel(id) {
   if (delArm !== id) { delArm = id; clearTimeout(delT); delT = setTimeout(() => { delArm = null; ntList(); }, 4000); return ntList(); }
   delArm = null; clearTimeout(delT);
+  const gone = notes.find(n => n.id === id);
+  if (gone) ntRmPhotos(gone.photos || []);
   notes = notes.filter(n => n.id !== id);
   if (nsel === id) nsel = null;
   const t = new Date().toISOString(), d = getDels(); d[id] = t; setDels(d);
@@ -1438,7 +1545,7 @@ function ntImport(text) {
   arr.forEach(x => {
     if (!x || typeof x.name !== "string" || !isFinite(+x.lat) || !isFinite(+x.lng)) { skip++; return; }
     const rec = { id: String(x.id || nid()), name: x.name, cat: NCATS[x.cat] ? x.cat : "etc", src: String(x.src || ""), page: String(x.page || ""),
-      desc: String(x.desc || ""), memo: String(x.memo || ""), tags: Array.isArray(x.tags) ? x.tags.map(String) : [],
+      desc: String(x.desc || ""), memo: String(x.memo || ""), tags: Array.isArray(x.tags) ? x.tags.map(String) : [], photos: Array.isArray(x.photos) ? x.photos.filter(v => typeof v === "string") : [],
       lat: +x.lat, lng: +x.lng, approx: !!x.approx, created: String(x.created || ""), updated: iso(x.updated || x.created) || new Date().toISOString() };
     const i = notes.findIndex(n => n.id === rec.id);
     if (i < 0) { notes.push(rec); add++; }
@@ -1546,7 +1653,7 @@ async function ntCloudInit() {
     sb.auth.onAuthStateChange((ev, session) => {
       const u = session ? session.user : null, changed = (u && u.id) !== (sbUser && sbUser.id);
       sbUser = u;
-      if (changed) { syncMsg = ""; ntCloudUI(); if (u) setTimeout(ntSync, 0); }
+      if (changed) { syncMsg = ""; ntCloudUI(); ntArticle(); if (u) setTimeout(ntSync, 0); }
     });
   } catch (e) { syncMsg = "온라인 저장 연결 실패: " + sbErr(e); }
   ntCloudUI();
@@ -1602,7 +1709,8 @@ N$("notesview").addEventListener("click", e => {
   const dl = t.closest("[data-ndel]"); if (dl) return ntDel(dl.dataset.ndel);
   const c = t.closest("[data-ncat]"); if (c) { ncat = c.dataset.ncat; return ntAll(); }
   if (t.id === "nf-save") return ntSave();
-  if (t.id === "nf-cancel") { draft = null; ntForm(); return ntAll(); }
+  if (t.id === "nf-cancel") { ntRmPhotos(draft.newPhotos); draft = null; ntForm(); return ntAll(); }
+  const fx = t.closest("[data-nfx]"); if (fx && draft) { draft.photos.splice(+fx.dataset.nfx, 1); return ntPhotoStrip(); }
   if (t.id === "nexp") {
     try {
       const a = document.createElement("a");
@@ -1624,6 +1732,15 @@ N$("notesview").addEventListener("click", e => {
   if (t.id === "nio-load") { N$("nbmsg").textContent = ntImport(N$("nio").value); return; }
 });
 N$("niod").addEventListener("toggle", () => { if (N$("niod").open && !N$("nio").value) N$("nio").value = ntDump(); });
+N$("notesview").addEventListener("change", e => { if (e.target.id === "nf-file") { ntAddPhotos(e.target.files); e.target.value = ""; } });
+N$("notesview").addEventListener("paste", e => {
+  if (!draft || !e.target.closest("#nform")) return;
+  const fs = [...(e.clipboardData ? e.clipboardData.files : [])];
+  if (fs.length) { e.preventDefault(); ntAddPhotos(fs); }
+});
+N$("nform").addEventListener("dragover", e => { if (draft) { e.preventDefault(); N$("nform").classList.add("drop"); } });
+N$("nform").addEventListener("dragleave", () => N$("nform").classList.remove("drop"));
+N$("nform").addEventListener("drop", e => { if (!draft) return; e.preventDefault(); N$("nform").classList.remove("drop"); ntAddPhotos(e.dataTransfer.files); });
 N$("nimp").addEventListener("change", e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   f.text().then(tx => { N$("nbmsg").textContent = ntImport(tx); e.target.value = ""; });

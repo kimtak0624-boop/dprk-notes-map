@@ -218,6 +218,18 @@
   details.nio summary { cursor:pointer; font-size:13px; color:var(--muted); margin-top:8px; }
   details.nio textarea { margin-top:6px; font-size:12px !important; font-family:ui-monospace, Menlo, monospace !important; }
   #nart { margin-top:18px; }
+  #nform { margin-top:18px; padding:16px 18px; }
+  #nform h3 { font-size:18px; }
+  #nform label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; }
+  #nform input:not([type=checkbox]):not([type=file]), #nform select, #nform textarea { width:100%; font:inherit; font-size:16px; padding:7px 9px; border:1px solid var(--line); background:var(--bg); color:var(--fg); border-radius:0; margin-top:3px; }
+  #nform #nf-desc { min-height:420px; line-height:1.75; resize:vertical; }
+  #nform .nrow { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  #nform label.chk { display:flex; gap:6px; align-items:center; color:var(--fg); }
+  #nform button, #nform .fbtn { border:1px solid var(--line); background:none; color:var(--fg); padding:6px 12px; font:inherit; font-size:14px; cursor:pointer; }
+  #nform button.pri { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; }
+  #nform .note { font-size:13px; color:var(--muted); }
+  #nform #nf-photos .nth { width:120px; height:90px; }
+  #nform #nf-photos .nth button { padding:0 6px; font-size:13px; line-height:20px; background:rgba(0,0,0,.65); color:#fff; border:0; }
   #nart:empty { display:none; }
   .nart h2 { font-size:24px; line-height:1.3; margin:0 0 6px; }
   .nart .nameta { font-size:13px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; }
@@ -250,7 +262,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>AccessDPRK 한국어 노트<span class="ver">v20 · 12-21</span></h1>
+    <h1>AccessDPRK 한국어 노트<span class="ver">v21 · 12-23</span></h1>
     <p>위성사진으로 북한을 분석하는 블로그 AccessDPRK(Jacob Bogle)의 글을 한국어로 정리한 개인용 노트입니다. 원문 번역이 아니라 내용 요약입니다.</p>
   </header>
 
@@ -274,7 +286,6 @@
         <label class="chk"><input type="checkbox" id="nkp" checked> 북한 안에서만 찾기</label>
         <div id="nres"><p class="note">보고서에 나온 지명을 검색하거나, 구글 지도 좌표·링크를 그대로 붙여넣으세요. 지도를 직접 클릭해서 추가할 수도 있어요.</p></div>
       </div>
-      <div class="nbox" id="nform" hidden></div>
       <div class="nbox">
         <h3>저장한 장소<span id="ncount"></span></h3>
         <input id="nfq" type="search" placeholder="이름·출처·메모·태그로 거르기" autocomplete="off">
@@ -290,7 +301,7 @@
         <p class="note" id="nbmsg"></p>
       </div>
     </div>
-    <div class="nmapwrap"><div id="nmap"></div><article id="nart" class="nart"></article></div>
+    <div class="nmapwrap"><div id="nmap"></div><div class="nbox" id="nform" hidden></div><article id="nart" class="nart"></article></div>
   </section>
 
   <div class="layout">
@@ -1442,6 +1453,7 @@ function ntAll() { ntList(); ntMarks(); ntStatus(); }
 
 function ntForm() {
   const f = N$("nform");
+  if (N$("nart")) N$("nart").hidden = !!draft;
   if (!draft) { f.hidden = true; f.innerHTML = ""; return; }
   f.hidden = false;
   const srcs = [...new Set(notes.map(n => n.src).filter(Boolean))];
@@ -1450,7 +1462,7 @@ function ntForm() {
     `<div class="nrow"><label>분류<select id="nf-cat">${Object.entries(NCATS).map(([k, v]) => `<option value="${k}"${draft.cat === k ? " selected" : ""}>${v[0]}</option>`).join("")}</select></label>` +
     `<label>쪽·항목<input id="nf-page" value="${ea(draft.page)}" placeholder="예: p.23" autocomplete="off"></label></div>` +
     `<label>출처(보고서)<input id="nf-src" list="nf-srcs" value="${ea(draft.src)}" placeholder="예: KDI 북한경제리뷰 2025년 3월호" autocomplete="off"><datalist id="nf-srcs">${srcs.map(s => `<option value="${ea(s)}">`).join("")}</datalist></label>` +
-    `<label>내용<textarea id="nf-desc" rows="9" placeholder="보고서 내용과 내 생각을 자유롭게 적어요.&#10;빈 줄 = 문단 나누기&#10;## 소제목&#10;- 목록">${ea(draft.desc)}</textarea></label>` +
+    `<label>내용<textarea id="nf-desc" rows="18" placeholder="보고서 내용과 내 생각을 자유롭게 적어요.&#10;빈 줄 = 문단 나누기&#10;## 소제목&#10;- 목록">${ea(draft.desc)}</textarea></label>` +
     `<label>사진</label><div id="nf-photos"></div>` +
     `<div class="nbtns" style="margin-top:0"><label class="fbtn" style="margin:0">사진 추가<input type="file" id="nf-file" accept="image/*" multiple hidden></label><span class="note" style="margin:0">스크린샷은 이 칸에서 Ctrl+V로 바로 붙여넣기, 끌어다 놓기도 돼요</span></div>` +
     `<label>태그<input id="nf-tags" value="${ea(draft.tags)}" placeholder="쉼표로 구분 · 예: 제재, 석탄, 2024" autocomplete="off"></label>` +
@@ -1477,7 +1489,7 @@ function ntStart(base) {
   nsel = null;
   ntForm(); ntAll(); ntFly(base.lat, base.lng, base.approx);
   const el = N$(draft.name ? "nf-desc" : "nf-name");
-  if (el) { el.focus({ preventScroll: true }); if (window.innerWidth <= 820) N$("nform").scrollIntoView({ block: "start", behavior: "smooth" }); }
+  if (el) { el.focus({ preventScroll: true }); N$("nform").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
 }
 function ntPick(r) {
   if (draft) {
